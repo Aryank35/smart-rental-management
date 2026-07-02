@@ -9,6 +9,7 @@ import { Bill, effectiveStatus } from '../models/Bill.js'
 import { Complaint } from '../models/Complaint.js'
 import { Notice } from '../models/Notice.js'
 import { DocumentModel } from '../models/Document.js'
+import { Staff } from '../models/Staff.js'
 import { User } from '../models/User.js'
 import { HttpError } from '../utils/http.js'
 import {
@@ -16,13 +17,16 @@ import {
   createDocumentSchema,
   createNoticeSchema,
   createPropertySchema,
+  createStaffSchema,
   createTenantSchema,
   createUnitSchema,
   markPaidSchema,
+  offboardSchema,
   updateComplaintSchema,
   updateNoticeSchema,
   updatePropertySchema,
   updateSettingsSchema,
+  updateStaffSchema,
   updateTenantSchema,
   updateUnitSchema,
 } from '../validation/admin.js'
@@ -415,6 +419,8 @@ export async function getTenant(req: Request, res: Response) {
     securityDeposit: tenancy.securityDeposit,
     movedInAt: tenancy.movedInAt.toISOString(),
     agreementEndsAt: tenancy.agreementEndsAt.toISOString(),
+    offboardReason: tenancy.offboardReason ?? null,
+    offboardedAt: tenancy.offboardedAt ? tenancy.offboardedAt.toISOString() : null,
     bills: bills.map((b) => ({
       id: b._id.toString(),
       type: b.type,
@@ -464,8 +470,10 @@ export async function updateTenant(req: Request, res: Response) {
 /** Vacate a tenant: free the unit, mark tenancy vacated and the login inactive. */
 export async function offboardTenant(req: Request, res: Response) {
   const org = orgId(req)
+  const { reason } = offboardSchema.parse(req.body)
   const tenancy = await Tenancy.findOne({ _id: req.params.id, org })
   if (!tenancy) throw new HttpError(404, 'Tenant not found.')
+  if (tenancy.occupancy === 'vacated') throw new HttpError(409, 'Tenant is already offboarded.')
 
   if (tenancy.unit) {
     await Unit.updateOne(
@@ -474,8 +482,35 @@ export async function offboardTenant(req: Request, res: Response) {
     )
   }
   tenancy.occupancy = 'vacated'
+  tenancy.offboardReason = reason
+  tenancy.offboardedAt = new Date()
   await tenancy.save()
   await User.updateOne({ _id: tenancy.user }, { $set: { status: 'inactive' } })
+  res.json({ id: tenancy._id.toString() })
+}
+
+/** Restore a mistakenly-offboarded tenant, re-occupying their unit if still free. */
+export async function restoreTenant(req: Request, res: Response) {
+  const org = orgId(req)
+  const tenancy = await Tenancy.findOne({ _id: req.params.id, org })
+  if (!tenancy) throw new HttpError(404, 'Tenant not found.')
+  if (tenancy.occupancy !== 'vacated') throw new HttpError(409, 'This tenant is already active.')
+
+  if (tenancy.unit) {
+    const unit = await Unit.findOne({ _id: tenancy.unit, org })
+    if (!unit) throw new HttpError(409, 'Their original unit no longer exists.')
+    if (unit.status === 'occupied' && unit.currentTenancy?.toString() !== tenancy._id.toString()) {
+      throw new HttpError(409, 'Their original unit is now occupied by someone else.')
+    }
+    unit.status = 'occupied'
+    unit.currentTenancy = tenancy._id
+    await unit.save()
+  }
+  tenancy.occupancy = 'active'
+  tenancy.offboardReason = null
+  tenancy.offboardedAt = null
+  await tenancy.save()
+  await User.updateOne({ _id: tenancy.user }, { $set: { status: 'active' } })
   res.json({ id: tenancy._id.toString() })
 }
 
@@ -784,6 +819,52 @@ export async function updateSettings(req: Request, res: Response) {
   }
   await orgDoc.save()
   res.json(toPublicOrg(orgDoc))
+}
+
+/* =============================== Staff =============================== */
+
+function staffJson(s: import('../models/Staff.js').StaffDoc) {
+  return {
+    id: s._id.toString(),
+    name: s.name,
+    phone: s.phone,
+    email: s.email ?? '',
+    address: s.address ?? '',
+    profession: s.profession,
+    availabilityDays: s.availabilityDays ?? [],
+    availableFrom: s.availableFrom ?? '',
+    availableTo: s.availableTo ?? '',
+    notes: s.notes ?? '',
+    status: s.status,
+  }
+}
+
+export async function listStaff(req: Request, res: Response) {
+  const org = orgId(req)
+  const staff = await Staff.find({ org }).sort({ name: 1 })
+  res.json(staff.map(staffJson))
+}
+
+export async function createStaff(req: Request, res: Response) {
+  const org = orgId(req)
+  const input = createStaffSchema.parse(req.body)
+  const staff = await Staff.create({ org, ...input, status: input.status ?? 'active' })
+  res.status(201).json(staffJson(staff))
+}
+
+export async function updateStaff(req: Request, res: Response) {
+  const org = orgId(req)
+  const input = updateStaffSchema.parse(req.body)
+  const staff = await Staff.findOneAndUpdate({ _id: req.params.id, org }, input, { new: true })
+  if (!staff) throw new HttpError(404, 'Staff member not found.')
+  res.json(staffJson(staff))
+}
+
+export async function deleteStaff(req: Request, res: Response) {
+  const org = orgId(req)
+  const staff = await Staff.findOneAndDelete({ _id: req.params.id, org })
+  if (!staff) throw new HttpError(404, 'Staff member not found.')
+  res.status(204).end()
 }
 
 /** Vacant units across the org, for the create-tenant picker. */

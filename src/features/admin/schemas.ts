@@ -73,6 +73,35 @@ export const settingsSchema = z.object({
 })
 export type SettingsInput = z.infer<typeof settingsSchema>
 
+export const staffSchema = z.object({
+  name: z.string().trim().min(2, 'Name is required').max(80),
+  phone: phone,
+  email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
+  address: z.string().trim().max(200).optional(),
+  profession: z.enum([
+    'manager',
+    'caretaker',
+    'plumber',
+    'electrician',
+    'cleaner',
+    'security',
+    'gardener',
+    'accountant',
+    'other',
+  ]),
+  availabilityDays: z.array(z.string()).max(7),
+  availableFrom: z.string().trim().max(5).optional().or(z.literal('')),
+  availableTo: z.string().trim().max(5).optional().or(z.literal('')),
+  notes: z.string().trim().max(500).optional(),
+  status: z.enum(['active', 'inactive']),
+})
+export type StaffInput = z.infer<typeof staffSchema>
+
+export const offboardSchema = z.object({
+  reason: z.string().trim().min(3, 'Please give a reason').max(300),
+})
+export type OffboardInput = z.infer<typeof offboardSchema>
+
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Enter your current password'),

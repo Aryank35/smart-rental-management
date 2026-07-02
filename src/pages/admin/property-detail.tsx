@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { ArrowLeft, MapPin, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, MapPin, Plus, Search, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { ConfirmDeleteModal } from '@/components/ui/confirm-delete'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
@@ -43,6 +44,18 @@ export function AdminPropertyDetailPage() {
   const queryClient = useQueryClient()
   const property = useProperty(id)
   const [unitModal, setUnitModal] = useState(false)
+  const [deletePropOpen, setDeletePropOpen] = useState(false)
+  const [unitToDelete, setUnitToDelete] = useState<{ id: string; label: string } | null>(null)
+  const [unitQuery, setUnitQuery] = useState('')
+
+  const filteredUnits = useMemo(() => {
+    const units = property.data?.units ?? []
+    const q = unitQuery.trim().toLowerCase()
+    if (!q) return units
+    return units.filter((u) =>
+      [u.label, u.status, u.tenantName ?? ''].join(' ').toLowerCase().includes(q)
+    )
+  }, [property.data?.units, unitQuery])
 
   const removeProperty = useMutation({
     mutationFn: () => deleteProperty(id),
@@ -60,6 +73,7 @@ export function AdminPropertyDetailPage() {
       queryClient.invalidateQueries({ queryKey: adminKeys.property(id) })
       queryClient.invalidateQueries({ queryKey: adminKeys.properties() })
       toast.success('Unit removed.')
+      setUnitToDelete(null)
     },
     onError: (err: Error) => toast.error(err.message),
   })
@@ -106,12 +120,7 @@ export function AdminPropertyDetailPage() {
                 variant="ghost"
                 size="sm"
                 className="text-destructive hover:text-destructive"
-                onClick={() => {
-                  if (confirm('Delete this property and all its (vacant) units?')) {
-                    removeProperty.mutate()
-                  }
-                }}
-                loading={removeProperty.isPending}
+                onClick={() => setDeletePropOpen(true)}
               >
                 <Trash2 className="size-4" />
                 Delete property
@@ -120,8 +129,18 @@ export function AdminPropertyDetailPage() {
           </Card>
 
           <Card>
-            <CardHeader>
+            <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="text-base">Units ({property.data.units.length})</CardTitle>
+              {property.data.units.length > 0 && (
+                <div className="w-full sm:max-w-xs">
+                  <Input
+                    placeholder="Search units…"
+                    leadingIcon={<Search />}
+                    value={unitQuery}
+                    onChange={(e) => setUnitQuery(e.target.value)}
+                  />
+                </div>
+              )}
             </CardHeader>
             <CardContent>
               {property.data.units.length === 0 ? (
@@ -132,6 +151,8 @@ export function AdminPropertyDetailPage() {
                   action={<Button onClick={() => setUnitModal(true)}>Add unit</Button>}
                   className="py-10"
                 />
+              ) : filteredUnits.length === 0 ? (
+                <EmptyState icon={Search} title="No matching units" description="Try a different search." className="py-10" />
               ) : (
                 <TableWrapper>
                   <Table>
@@ -147,7 +168,7 @@ export function AdminPropertyDetailPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {property.data.units.map((u) => {
+                      {filteredUnits.map((u) => {
                         const status = unitStatusBadge(u.status)
                         return (
                           <TableRow key={u.id}>
@@ -171,7 +192,7 @@ export function AdminPropertyDetailPage() {
                                   variant="ghost"
                                   size="icon"
                                   className="size-8 text-destructive hover:text-destructive"
-                                  onClick={() => removeUnit.mutate(u.id)}
+                                  onClick={() => setUnitToDelete({ id: u.id, label: u.label })}
                                   aria-label="Delete unit"
                                 >
                                   <Trash2 className="size-4" />
@@ -191,6 +212,26 @@ export function AdminPropertyDetailPage() {
       )}
 
       <UnitFormModal propertyId={id} open={unitModal} onOpenChange={setUnitModal} />
+
+      <ConfirmDeleteModal
+        open={deletePropOpen}
+        onOpenChange={setDeletePropOpen}
+        onConfirm={() => removeProperty.mutate()}
+        loading={removeProperty.isPending}
+        title="Delete this property?"
+        itemLabel={property.data?.name}
+        description="This permanently deletes the property and all its vacant units. Occupied units block deletion."
+        actionLabel="Delete property"
+      />
+      <ConfirmDeleteModal
+        open={!!unitToDelete}
+        onOpenChange={(o) => !o && setUnitToDelete(null)}
+        onConfirm={() => unitToDelete && removeUnit.mutate(unitToDelete.id)}
+        loading={removeUnit.isPending}
+        title="Delete this unit?"
+        itemLabel={unitToDelete ? `Unit ${unitToDelete.label}` : undefined}
+        actionLabel="Delete unit"
+      />
     </PageContainer>
   )
 }

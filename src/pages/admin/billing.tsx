@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { CheckCircle2, FileStack, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { CheckCircle2, FileStack, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { ConfirmDeleteModal } from '@/components/ui/confirm-delete'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
@@ -39,6 +40,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { createBill, deleteBill, generateRent, markBillPaid } from '@/features/admin/api'
 import { adminKeys, useBills, useTenantOptions } from '@/features/admin/queries'
 import { billSchema, type BillInput } from '@/features/admin/schemas'
+import type { BillRow } from '@/features/admin/types'
+import type { PaymentMethod } from '@/features/tenant/types'
 import { billTypeLabels } from '@/features/admin/utils'
 import { paymentStatusBadge } from '@/features/tenant/utils'
 import { toast } from '@/hooks/use-toast'
@@ -46,23 +49,43 @@ import { formatCurrency, formatDate } from '@/lib/utils'
 import { ErrorState, StatCard } from './components/admin-ui'
 
 type Filter = 'all' | 'pending' | 'overdue' | 'paid'
+const PAYMENT_METHODS: PaymentMethod[] = ['UPI', 'Card', 'Net Banking', 'Cash']
 
 export function AdminBillingPage() {
   const bills = useBills()
   const queryClient = useQueryClient()
   const [createOpen, setCreateOpen] = useState(false)
   const [filter, setFilter] = useState<Filter>('all')
+  const [query, setQuery] = useState('')
+  const [payTarget, setPayTarget] = useState<BillRow | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<BillRow | null>(null)
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: adminKeys.bills() })
+    queryClient.invalidateQueries({ queryKey: adminKeys.payments() })
+    queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() })
+    queryClient.invalidateQueries({ queryKey: adminKeys.tenants() })
+  }
 
   const generate = useMutation({
     mutationFn: generateRent,
     onSuccess: (r) => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.bills() })
-      queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() })
+      invalidate()
       toast.success(
         r.generated > 0
           ? `Generated ${r.generated} rent bill(s) for ${r.period}.`
           : `All tenants already have a ${r.period} rent bill.`
       )
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteBill(id),
+    onSuccess: () => {
+      invalidate()
+      toast.success('Bill deleted.')
+      setDeleteTarget(null)
     },
     onError: (err: Error) => toast.error(err.message),
   })
@@ -77,10 +100,14 @@ export function AdminBillingPage() {
     }
   }, [bills.data])
 
-  const filtered = useMemo(
-    () => (bills.data ?? []).filter((b) => (filter === 'all' ? true : b.status === filter)),
-    [bills.data, filter]
-  )
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return (bills.data ?? [])
+      .filter((b) => (filter === 'all' ? true : b.status === filter))
+      .filter((b) =>
+        !q ? true : [b.tenantName, billTypeLabels[b.type], b.period, b.receiptNo].join(' ').toLowerCase().includes(q)
+      )
+  }, [bills.data, filter, query])
 
   return (
     <PageContainer
@@ -123,20 +150,30 @@ export function AdminBillingPage() {
             />
           </div>
 
-          <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
-            <TabsList>
-              <TabsTrigger value="all">All</TabsTrigger>
-              <TabsTrigger value="pending">Pending</TabsTrigger>
-              <TabsTrigger value="overdue">Overdue</TabsTrigger>
-              <TabsTrigger value="paid">Paid</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
+              <TabsList>
+                <TabsTrigger value="all">All</TabsTrigger>
+                <TabsTrigger value="pending">Pending</TabsTrigger>
+                <TabsTrigger value="overdue">Overdue</TabsTrigger>
+                <TabsTrigger value="paid">Paid</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <div className="w-full sm:max-w-xs">
+              <Input
+                placeholder="Search by tenant, type, receipt…"
+                leadingIcon={<Search />}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+          </div>
 
           {filtered.length === 0 ? (
             <EmptyState
               icon={FileStack}
-              title="No bills here"
-              description="Generate rent for active tenants or create a one-off bill."
+              title={query ? 'No matching bills' : 'No bills here'}
+              description={query ? 'Try a different search or filter.' : 'Generate rent for active tenants or create a one-off bill.'}
               className="py-12"
             />
           ) : (
@@ -156,9 +193,43 @@ export function AdminBillingPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filtered.map((b) => (
-                        <BillRowItem key={b.id} bill={b} />
-                      ))}
+                      {filtered.map((b) => {
+                        const status = paymentStatusBadge(b.status)
+                        return (
+                          <TableRow key={b.id}>
+                            <TableCell className="font-medium">{b.tenantName}</TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">{billTypeLabels[b.type]}</Badge>
+                            </TableCell>
+                            <TableCell className="hidden sm:table-cell">{b.period}</TableCell>
+                            <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
+                              {formatDate(b.dueDate)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">{formatCurrency(b.amount)}</TableCell>
+                            <TableCell>
+                              <Badge variant={status.variant}>{status.label}</Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex justify-end gap-1">
+                                {b.status !== 'paid' && (
+                                  <Button variant="outline" size="sm" onClick={() => setPayTarget(b)}>
+                                    Mark paid
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-8 text-destructive hover:text-destructive"
+                                  aria-label="Delete bill"
+                                  onClick={() => setDeleteTarget(b)}
+                                >
+                                  <Trash2 className="size-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
                     </TableBody>
                   </Table>
                 </TableWrapper>
@@ -169,75 +240,85 @@ export function AdminBillingPage() {
       )}
 
       <CreateBillModal open={createOpen} onOpenChange={setCreateOpen} />
+      <MarkPaidModal bill={payTarget} onClose={() => setPayTarget(null)} onDone={invalidate} />
+      <ConfirmDeleteModal
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && remove.mutate(deleteTarget.id)}
+        loading={remove.isPending}
+        title="Delete this bill?"
+        itemLabel={deleteTarget ? `${billTypeLabels[deleteTarget.type]} · ${deleteTarget.period} · ${deleteTarget.tenantName}` : undefined}
+        actionLabel="Delete bill"
+      />
     </PageContainer>
   )
 }
 
-function BillRowItem({
+function MarkPaidModal({
   bill,
+  onClose,
+  onDone,
 }: {
-  bill: import('@/features/admin/types').BillRow
+  bill: BillRow | null
+  onClose: () => void
+  onDone: () => void
 }) {
-  const queryClient = useQueryClient()
-  const status = paymentStatusBadge(bill.status)
+  const [method, setMethod] = useState<PaymentMethod>('Cash')
 
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: adminKeys.bills() })
-    queryClient.invalidateQueries({ queryKey: adminKeys.payments() })
-    queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() })
-    queryClient.invalidateQueries({ queryKey: adminKeys.tenants() })
-  }
-
-  const pay = useMutation({
-    mutationFn: () => markBillPaid(bill.id, 'Cash'),
+  const mutation = useMutation({
+    mutationFn: () => markBillPaid(bill!.id, method),
     onSuccess: () => {
-      invalidate()
-      toast.success('Bill marked as paid.')
-    },
-    onError: (err: Error) => toast.error(err.message),
-  })
-  const remove = useMutation({
-    mutationFn: () => deleteBill(bill.id),
-    onSuccess: () => {
-      invalidate()
-      toast.success('Bill deleted.')
+      onDone()
+      toast.success(`Payment recorded (${method}).`)
+      onClose()
     },
     onError: (err: Error) => toast.error(err.message),
   })
 
   return (
-    <TableRow>
-      <TableCell className="font-medium">{bill.tenantName}</TableCell>
-      <TableCell>
-        <Badge variant="secondary">{billTypeLabels[bill.type]}</Badge>
-      </TableCell>
-      <TableCell className="hidden sm:table-cell">{bill.period}</TableCell>
-      <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-        {formatDate(bill.dueDate)}
-      </TableCell>
-      <TableCell className="text-right tabular-nums">{formatCurrency(bill.amount)}</TableCell>
-      <TableCell>
-        <Badge variant={status.variant}>{status.label}</Badge>
-      </TableCell>
-      <TableCell className="text-right">
-        <div className="flex justify-end gap-1">
-          {bill.status !== 'paid' && (
-            <Button variant="outline" size="sm" onClick={() => pay.mutate()} loading={pay.isPending}>
-              Mark paid
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8 text-destructive hover:text-destructive"
-            aria-label="Delete bill"
-            onClick={() => remove.mutate()}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        </div>
-      </TableCell>
-    </TableRow>
+    <Modal open={!!bill} onOpenChange={(o) => !o && onClose()}>
+      <ModalContent>
+        {bill && (
+          <>
+            <ModalHeader>
+              <ModalTitle>Record payment</ModalTitle>
+              <ModalDescription>
+                Mark <span className="font-medium text-foreground">{billTypeLabels[bill.type]} · {bill.period}</span> for{' '}
+                {bill.tenantName} ({formatCurrency(bill.amount)}) as paid.
+              </ModalDescription>
+            </ModalHeader>
+
+            <FormField label="Payment method">
+              <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethod)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PAYMENT_METHODS.map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {m}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+
+            <p className="text-xs text-muted-foreground">
+              The payment date &amp; time will be recorded as the moment you confirm.
+            </p>
+
+            <ModalFooter>
+              <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>
+                Cancel
+              </Button>
+              <Button onClick={() => mutation.mutate()} loading={mutation.isPending}>
+                Confirm payment
+              </Button>
+            </ModalFooter>
+          </>
+        )}
+      </ModalContent>
+    </Modal>
   )
 }
 

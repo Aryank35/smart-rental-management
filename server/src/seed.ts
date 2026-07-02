@@ -10,6 +10,7 @@ import { Tenancy } from './models/Tenancy.js'
 import { Bill } from './models/Bill.js'
 import { Complaint } from './models/Complaint.js'
 import { Notice } from './models/Notice.js'
+import { Staff } from './models/Staff.js'
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -76,6 +77,7 @@ export async function seedDatabase() {
     Bill.deleteMany({}),
     Complaint.deleteMany({}),
     Notice.deleteMany({}),
+    Staff.deleteMany({}),
   ])
 
   const passwordHash = await bcrypt.hash('TenantFlow@2026', 10)
@@ -277,6 +279,35 @@ export async function seedDatabase() {
       excerpt: 'Join residents at the terrace lounge this weekend, 6 PM onwards.',
       body: 'Snacks and music provided. Families welcome.',
       createdBy: admin._id, readBy: [],
+    },
+  ])
+
+  // ---- Staff directory ----
+  await Staff.insertMany([
+    {
+      org: org._id, name: 'Ravi Kumar', phone: '9800000001', email: 'ravi@greenwood.in',
+      address: '5 Service Lane, Bengaluru', profession: 'caretaker',
+      availabilityDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      availableFrom: '08:00', availableTo: '18:00', status: 'active',
+      notes: 'Primary on-site caretaker for Greenwood Residency.',
+    },
+    {
+      org: org._id, name: 'Suresh Rao', phone: '9800000002',
+      address: 'Plumbing works, MG Road', profession: 'plumber',
+      availabilityDays: ['Mon', 'Wed', 'Fri'], availableFrom: '10:00', availableTo: '17:00',
+      status: 'active',
+    },
+    {
+      org: org._id, name: 'Anita Desai', phone: '9800000003', email: 'anita@greenwood.in',
+      address: 'Accounts office', profession: 'accountant',
+      availabilityDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], availableFrom: '09:30',
+      availableTo: '16:30', status: 'active',
+    },
+    {
+      org: org._id, name: 'Vikram Singh', phone: '9800000004', profession: 'security',
+      availabilityDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      availableFrom: '20:00', availableTo: '08:00', status: 'active',
+      notes: 'Night shift security guard.',
     },
   ])
 

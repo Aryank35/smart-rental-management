@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Clock3, MessageSquareWarning, ShieldAlert } from 'lucide-react'
+import { CheckCircle2, Clock3, MessageSquareWarning, Search, ShieldAlert } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -55,6 +55,7 @@ const statusLabels: Record<ComplaintStatus, string> = {
 export function AdminComplaintsPage() {
   const complaints = useAdminComplaints()
   const [filter, setFilter] = useState<Filter>('all')
+  const [query, setQuery] = useState('')
   const [manage, setManage] = useState<AdminComplaint | null>(null)
 
   const stats = useMemo(() => {
@@ -67,10 +68,14 @@ export function AdminComplaintsPage() {
     }
   }, [complaints.data])
 
-  const filtered = useMemo(
-    () => (complaints.data ?? []).filter((c) => (filter === 'all' ? true : c.status === filter)),
-    [complaints.data, filter]
-  )
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return (complaints.data ?? [])
+      .filter((c) => (filter === 'all' ? true : c.status === filter))
+      .filter((c) =>
+        !q ? true : [c.title, c.tenantName, c.referenceNo, c.location, c.category].join(' ').toLowerCase().includes(q)
+      )
+  }, [complaints.data, filter, query])
 
   return (
     <PageContainer title="Complaints" description="Triage and resolve tenant maintenance requests.">
@@ -104,14 +109,24 @@ export function AdminComplaintsPage() {
             />
           </div>
 
-          <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
-            <TabsList>
-              <TabsTrigger value="all">All</TabsTrigger>
-              <TabsTrigger value="open">Open</TabsTrigger>
-              <TabsTrigger value="in-progress">In progress</TabsTrigger>
-              <TabsTrigger value="resolved">Resolved</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
+              <TabsList>
+                <TabsTrigger value="all">All</TabsTrigger>
+                <TabsTrigger value="open">Open</TabsTrigger>
+                <TabsTrigger value="in-progress">In progress</TabsTrigger>
+                <TabsTrigger value="resolved">Resolved</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <div className="w-full sm:max-w-xs">
+              <Input
+                placeholder="Search by tenant, issue, ref…"
+                leadingIcon={<Search />}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+          </div>
 
           {filtered.length === 0 ? (
             <EmptyState

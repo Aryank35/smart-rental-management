@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { Building2, DoorOpen, Home, Plus } from 'lucide-react'
+import { Building2, DoorOpen, Home, Plus, Search } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -38,6 +38,7 @@ import { ErrorState, StatCard } from './components/admin-ui'
 export function AdminPropertiesPage() {
   const properties = useProperties()
   const [modalOpen, setModalOpen] = useState(false)
+  const [query, setQuery] = useState('')
 
   const stats = useMemo(() => {
     const rows = properties.data ?? []
@@ -48,6 +49,13 @@ export function AdminPropertiesPage() {
       vacant: rows.reduce((s, p) => s + p.vacantCount, 0),
     }
   }, [properties.data])
+
+  const filtered = useMemo(() => {
+    const rows = properties.data ?? []
+    const q = query.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((p) => [p.name, p.addressLine, p.city, p.type].join(' ').toLowerCase().includes(q))
+  }, [properties.data, query])
 
   return (
     <PageContainer
@@ -91,8 +99,20 @@ export function AdminPropertiesPage() {
               action={<Button onClick={() => setModalOpen(true)}>Add property</Button>}
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {properties.data.map((p) => (
+            <div className="space-y-4">
+              <div className="max-w-sm">
+                <Input
+                  placeholder="Search properties…"
+                  leadingIcon={<Search />}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              {filtered.length === 0 ? (
+                <EmptyState icon={Search} title="No matching properties" description="Try a different search." className="py-12" />
+              ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filtered.map((p) => (
                 <Link key={p.id} to={`/admin/properties/${p.id}`}>
                   <Card className="h-full transition-colors hover:border-primary/40 hover:bg-accent/40">
                     <CardContent className="p-5">
@@ -115,6 +135,8 @@ export function AdminPropertiesPage() {
                   </Card>
                 </Link>
               ))}
+              </div>
+              )}
             </div>
           )}
         </div>

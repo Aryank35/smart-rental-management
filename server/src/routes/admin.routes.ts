@@ -4,12 +4,14 @@ import {
   createDocument,
   createNotice,
   createProperty,
+  createStaff,
   createTenant,
   createUnit,
   deleteBill,
   deleteDocument,
   deleteNotice,
   deleteProperty,
+  deleteStaff,
   deleteUnit,
   downloadDocument,
   generateRent,
@@ -23,15 +25,18 @@ import {
   listNotices,
   listPayments,
   listProperties,
+  listStaff,
   listTenants,
   listVacantUnits,
   markBillPaid,
   offboardTenant,
+  restoreTenant,
   tenantOptions,
   updateComplaint,
   updateNotice,
   updateProperty,
   updateSettings,
+  updateStaff,
   updateTenant,
   updateUnit,
 } from '../controllers/admin.controller.js'
@@ -62,6 +67,13 @@ adminRouter.get('/vacant-units', asyncHandler(listVacantUnits))
 adminRouter.get('/tenants/:id', asyncHandler(getTenant))
 adminRouter.patch('/tenants/:id', asyncHandler(updateTenant))
 adminRouter.post('/tenants/:id/offboard', asyncHandler(offboardTenant))
+adminRouter.post('/tenants/:id/restore', asyncHandler(restoreTenant))
+
+// Staff directory
+adminRouter.get('/staff', asyncHandler(listStaff))
+adminRouter.post('/staff', asyncHandler(createStaff))
+adminRouter.patch('/staff/:id', asyncHandler(updateStaff))
+adminRouter.delete('/staff/:id', asyncHandler(deleteStaff))
 
 // Billing + payments
 adminRouter.get('/bills', asyncHandler(listBills))

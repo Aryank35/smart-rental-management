@@ -9,6 +9,7 @@ import type {
   PaymentRow,
   PropertyDetail,
   PropertyRow,
+  Staff,
   TenantDetail,
   TenantOption,
   TenantRow,
@@ -19,6 +20,7 @@ import type {
   NoticeInput,
   PropertyInput,
   SettingsInput,
+  StaffInput,
   TenantInput,
   UnitInput,
 } from './schemas'
@@ -51,8 +53,10 @@ export const createTenant = (input: TenantInput) =>
   api.post<{ id: string; userId: string }>('/admin/tenants', input)
 export const updateTenant = (id: string, input: Record<string, unknown>) =>
   api.patch<{ id: string }>(`/admin/tenants/${id}`, input)
-export const offboardTenant = (id: string) =>
-  api.post<{ id: string }>(`/admin/tenants/${id}/offboard`)
+export const offboardTenant = (id: string, reason: string) =>
+  api.post<{ id: string }>(`/admin/tenants/${id}/offboard`, { reason })
+export const restoreTenant = (id: string) =>
+  api.post<{ id: string }>(`/admin/tenants/${id}/restore`)
 
 /* Billing + payments */
 export const getBills = () => api.get<BillRow[]>('/admin/bills')
@@ -98,6 +102,13 @@ export const downloadAdminDocument = (id: string) =>
     `/admin/documents/${id}/download`
   )
 export const deleteDocument = (id: string) => api.delete<void>(`/admin/documents/${id}`)
+
+/* Staff */
+export const getStaff = () => api.get<Staff[]>('/admin/staff')
+export const createStaff = (input: StaffInput) => api.post<Staff>('/admin/staff', input)
+export const updateStaff = (id: string, input: StaffInput) =>
+  api.patch<Staff>(`/admin/staff/${id}`, input)
+export const deleteStaff = (id: string) => api.delete<void>(`/admin/staff/${id}`)
 
 /* Settings */
 export const getSettings = () => api.get<Organization>('/admin/settings')

@@ -9,6 +9,7 @@ import {
   getProperties,
   getProperty,
   getSettings,
+  getStaff,
   getTenant,
   getTenantOptions,
   getTenants,
@@ -29,6 +30,7 @@ export const adminKeys = {
   complaints: () => [...adminKeys.all, 'complaints'] as const,
   notices: () => [...adminKeys.all, 'notices'] as const,
   documents: () => [...adminKeys.all, 'documents'] as const,
+  staff: () => [...adminKeys.all, 'staff'] as const,
   settings: () => [...adminKeys.all, 'settings'] as const,
 }
 
@@ -68,5 +70,7 @@ export const useAdminNotices = () =>
 
 export const useAdminDocuments = () =>
   useQuery({ queryKey: adminKeys.documents(), queryFn: getAdminDocuments })
+
+export const useStaff = () => useQuery({ queryKey: adminKeys.staff(), queryFn: getStaff })
 
 export const useSettings = () => useQuery({ queryKey: adminKeys.settings(), queryFn: getSettings })

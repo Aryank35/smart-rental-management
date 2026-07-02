@@ -17,6 +17,9 @@ const tenancySchema = new Schema(
     },
     movedInAt: { type: Date, required: true },
     agreementEndsAt: { type: Date, required: true },
+    /** Set when the tenant is offboarded; cleared on restore. */
+    offboardReason: { type: String, default: null },
+    offboardedAt: { type: Date, default: null },
 
     // Rent configuration
     monthlyRent: { type: Number, required: true },

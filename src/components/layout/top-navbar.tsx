@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { Bell, ChevronsUpDown, LogOut, Menu, Search, Settings, User } from 'lucide-react'
+import { ChevronsUpDown, LogOut, Menu, Search, Settings, User } from 'lucide-react'
 import type { NavSection } from '@/config/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Logo } from './logo'
 import { ThemeToggleButton } from './theme-toggle'
+import { NotificationsMenu } from './notifications-menu'
 import { cn, getInitials } from '@/lib/utils'
 
 export interface NavbarUser {
@@ -108,10 +109,7 @@ export function TopNavbar({ sections, user, onSignOut }: TopNavbarProps) {
 
       <div className="flex flex-1 items-center justify-end gap-1">
         <ThemeToggleButton />
-        <Button variant="ghost" size="icon" aria-label="Notifications" className="relative">
-          <Bell />
-          <span className="absolute right-2 top-2 size-2 rounded-full bg-destructive ring-2 ring-background" />
-        </Button>
+        <NotificationsMenu />
         {user && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

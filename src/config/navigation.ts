@@ -1,6 +1,7 @@
 import {
   Bell,
   Building2,
+  Contact,
   CreditCard,
   FileText,
   LayoutDashboard,
@@ -76,6 +77,7 @@ export const adminNav: NavSection[] = [
         feature: 'COMPLAINT_MANAGEMENT',
       },
       { label: 'Notices', to: '/admin/notices', icon: Bell },
+      { label: 'Staff', to: '/admin/staff', icon: Contact },
       { label: 'Documents', to: '/admin/documents', icon: FileText, feature: 'DOCUMENTS' },
       { label: 'Settings', to: '/admin/settings', icon: Settings },
     ],

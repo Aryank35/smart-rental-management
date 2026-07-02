@@ -79,6 +79,41 @@ export const markPaidSchema = z.object({
   paidOn: z.coerce.date().optional(),
 })
 
+/* ------------------------------- Offboard ------------------------------- */
+
+export const offboardSchema = z.object({
+  reason: z.string().trim().min(3, 'Please give a reason').max(300),
+})
+
+/* -------------------------------- Staff --------------------------------- */
+
+const PROFESSIONS = [
+  'manager',
+  'caretaker',
+  'plumber',
+  'electrician',
+  'cleaner',
+  'security',
+  'gardener',
+  'accountant',
+  'other',
+] as const
+
+export const createStaffSchema = z.object({
+  name: z.string().trim().min(2, 'Name is required').max(80),
+  phone: phoneField,
+  email: z.string().trim().toLowerCase().email().optional().or(z.literal('')),
+  address: z.string().trim().max(200).optional().default(''),
+  profession: z.enum(PROFESSIONS).default('other'),
+  availabilityDays: z.array(z.string()).max(7).optional().default([]),
+  availableFrom: z.string().trim().max(5).optional().default(''),
+  availableTo: z.string().trim().max(5).optional().default(''),
+  notes: z.string().trim().max(500).optional().default(''),
+  status: z.enum(['active', 'inactive']).optional(),
+})
+
+export const updateStaffSchema = createStaffSchema.partial()
+
 /* ------------------------------ Complaints ------------------------------ */
 
 export const updateComplaintSchema = z.object({

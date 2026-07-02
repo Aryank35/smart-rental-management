@@ -24,6 +24,7 @@ import { AdminBillingPage } from '@/pages/admin/billing'
 import { AdminPaymentsPage } from '@/pages/admin/payments'
 import { AdminComplaintsPage } from '@/pages/admin/complaints'
 import { AdminNoticesPage } from '@/pages/admin/notices'
+import { AdminStaffPage } from '@/pages/admin/staff'
 import { AdminDocumentsPage } from '@/pages/admin/documents'
 import { AdminSettingsPage } from '@/pages/admin/settings'
 
@@ -97,6 +98,7 @@ export const router = createBrowserRouter([
           { path: '/admin/payments', element: <AdminPaymentsPage /> },
           { path: '/admin/complaints', element: <AdminComplaintsPage /> },
           { path: '/admin/notices', element: <AdminNoticesPage /> },
+          { path: '/admin/staff', element: <AdminStaffPage /> },
           { path: '/admin/documents', element: <AdminDocumentsPage /> },
           { path: '/admin/settings', element: <AdminSettingsPage /> },
         ],

@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Download, FileText, Trash2, Upload } from 'lucide-react'
+import { Download, FileText, Search, Trash2, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { ConfirmDeleteModal } from '@/components/ui/confirm-delete'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
@@ -56,15 +57,27 @@ export function AdminDocumentsPage() {
   const documents = useAdminDocuments()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [toDelete, setToDelete] = useState<{ id: string; title: string } | null>(null)
 
   const remove = useMutation({
     mutationFn: (id: string) => deleteDocument(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.documents() })
       toast.success('Document deleted.')
+      setToDelete(null)
     },
     onError: (err: Error) => toast.error(err.message),
   })
+
+  const filtered = useMemo(() => {
+    const rows = documents.data ?? []
+    const q = query.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((d) =>
+      [d.title, d.fileName, d.category, d.tenantName ?? ''].join(' ').toLowerCase().includes(q)
+    )
+  }, [documents.data, query])
 
   const download = useMutation({
     mutationFn: (id: string) => downloadAdminDocument(id),
@@ -95,7 +108,19 @@ export function AdminDocumentsPage() {
           action={<Button onClick={() => setOpen(true)}>Upload document</Button>}
         />
       ) : (
-        <Card>
+        <div className="space-y-4">
+          <div className="max-w-sm">
+            <Input
+              placeholder="Search documents…"
+              leadingIcon={<Search />}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          {filtered.length === 0 ? (
+            <EmptyState icon={Search} title="No matching documents" description="Try a different search." className="py-12" />
+          ) : (
+          <Card>
           <CardContent className="p-0 sm:p-2">
             <TableWrapper>
               <Table>
@@ -110,7 +135,7 @@ export function AdminDocumentsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {documents.data.map((d) => (
+                  {filtered.map((d) => (
                     <TableRow key={d.id}>
                       <TableCell>
                         <p className="font-medium">{d.title}</p>
@@ -144,7 +169,7 @@ export function AdminDocumentsPage() {
                             size="icon"
                             className="size-8 text-destructive hover:text-destructive"
                             aria-label="Delete"
-                            onClick={() => remove.mutate(d.id)}
+                            onClick={() => setToDelete({ id: d.id, title: d.title })}
                           >
                             <Trash2 className="size-4" />
                           </Button>
@@ -156,10 +181,21 @@ export function AdminDocumentsPage() {
               </Table>
             </TableWrapper>
           </CardContent>
-        </Card>
+          </Card>
+          )}
+        </div>
       )}
 
       <UploadModal open={open} onOpenChange={setOpen} />
+      <ConfirmDeleteModal
+        open={!!toDelete}
+        onOpenChange={(o) => !o && setToDelete(null)}
+        onConfirm={() => toDelete && remove.mutate(toDelete.id)}
+        loading={remove.isPending}
+        title="Delete this document?"
+        itemLabel={toDelete?.title}
+        actionLabel="Delete document"
+      />
     </PageContainer>
   )
 }

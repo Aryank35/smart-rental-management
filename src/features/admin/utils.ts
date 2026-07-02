@@ -37,6 +37,20 @@ export const documentCategoryLabels: Record<string, string> = {
   other: 'Other',
 }
 
+export const professionLabels: Record<string, string> = {
+  manager: 'Manager',
+  caretaker: 'Caretaker',
+  plumber: 'Plumber',
+  electrician: 'Electrician',
+  cleaner: 'Cleaner',
+  security: 'Security',
+  gardener: 'Gardener',
+  accountant: 'Accountant',
+  other: 'Other',
+}
+
+export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
+
 /** Human file size, e.g. 1.2 MB. */
 export function formatBytes(bytes: number) {
   if (!bytes) return '—'

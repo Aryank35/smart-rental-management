@@ -125,6 +125,8 @@ export interface TenantDetail {
   securityDeposit: number
   movedInAt: string
   agreementEndsAt: string
+  offboardReason: string | null
+  offboardedAt: string | null
   bills: {
     id: string
     type: BillType
@@ -214,6 +216,31 @@ export interface AdminNotice {
   excerpt: string
   body: string
   readCount: number
+}
+
+export type StaffProfession =
+  | 'manager'
+  | 'caretaker'
+  | 'plumber'
+  | 'electrician'
+  | 'cleaner'
+  | 'security'
+  | 'gardener'
+  | 'accountant'
+  | 'other'
+
+export interface Staff {
+  id: string
+  name: string
+  phone: string
+  email: string
+  address: string
+  profession: StaffProfession
+  availabilityDays: string[]
+  availableFrom: string
+  availableTo: string
+  notes: string
+  status: 'active' | 'inactive'
 }
 
 export interface AdminDocument {

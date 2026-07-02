@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { AlertTriangle, IndianRupee, UserPlus, Users } from 'lucide-react'
+import { AlertTriangle, IndianRupee, RotateCcw, Search, UserPlus, Users } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -43,7 +43,8 @@ import {
   TableRow,
   TableWrapper,
 } from '@/components/ui/table'
-import { createTenant, offboardTenant } from '@/features/admin/api'
+import { Textarea } from '@/components/ui/textarea'
+import { createTenant, offboardTenant, restoreTenant } from '@/features/admin/api'
 import { adminKeys, useTenant, useTenants, useVacantUnits } from '@/features/admin/queries'
 import { tenantSchema, type TenantInput } from '@/features/admin/schemas'
 import { billTypeLabels } from '@/features/admin/utils'
@@ -56,6 +57,7 @@ export function AdminTenantsPage() {
   const tenants = useTenants()
   const [createOpen, setCreateOpen] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
 
   const stats = useMemo(() => {
     const rows = tenants.data ?? []
@@ -66,6 +68,15 @@ export function AdminTenantsPage() {
       outstanding: rows.reduce((s, t) => s + t.outstanding, 0),
     }
   }, [tenants.data])
+
+  const filtered = useMemo(() => {
+    const rows = tenants.data ?? []
+    const q = query.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((t) =>
+      [t.name, t.email, t.phone, t.propertyName, t.roomNumber].join(' ').toLowerCase().includes(q)
+    )
+  }, [tenants.data, query])
 
   return (
     <PageContainer
@@ -116,7 +127,19 @@ export function AdminTenantsPage() {
               action={<Button onClick={() => setCreateOpen(true)}>Add tenant</Button>}
             />
           ) : (
-            <Card>
+            <div className="space-y-4">
+              <div className="max-w-sm">
+                <Input
+                  placeholder="Search tenants by name, email, unit…"
+                  leadingIcon={<Search />}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              {filtered.length === 0 ? (
+                <EmptyState icon={Search} title="No matching tenants" description="Try a different search." className="py-12" />
+              ) : (
+              <Card>
               <CardContent className="p-0 sm:p-2">
                 <TableWrapper>
                   <Table>
@@ -131,7 +154,7 @@ export function AdminTenantsPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {tenants.data.map((t) => (
+                      {filtered.map((t) => (
                         <TableRow key={t.id}>
                           <TableCell>
                             <p className="font-medium">{t.name}</p>
@@ -168,7 +191,9 @@ export function AdminTenantsPage() {
                   </Table>
                 </TableWrapper>
               </CardContent>
-            </Card>
+              </Card>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -299,22 +324,50 @@ function CreateTenantModal({
 function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const queryClient = useQueryClient()
   const tenant = useTenant(id)
+  const [offboarding, setOffboarding] = useState(false)
+  const [reason, setReason] = useState('')
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: adminKeys.tenants() })
+    queryClient.invalidateQueries({ queryKey: adminKeys.vacantUnits() })
+    queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() })
+    queryClient.invalidateQueries({ queryKey: adminKeys.properties() })
+    if (id) queryClient.invalidateQueries({ queryKey: adminKeys.tenant(id) })
+  }
 
   const offboard = useMutation({
-    mutationFn: () => offboardTenant(id as string),
+    mutationFn: () => offboardTenant(id as string, reason.trim()),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.tenants() })
-      queryClient.invalidateQueries({ queryKey: adminKeys.vacantUnits() })
-      queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() })
-      queryClient.invalidateQueries({ queryKey: adminKeys.properties() })
+      invalidateAll()
       toast.success('Tenant offboarded and unit freed.')
+      setOffboarding(false)
+      setReason('')
+      onClose()
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+
+  const restore = useMutation({
+    mutationFn: () => restoreTenant(id as string),
+    onSuccess: () => {
+      invalidateAll()
+      toast.success('Tenant restored.')
       onClose()
     },
     onError: (err: Error) => toast.error(err.message),
   })
 
   return (
-    <Drawer open={!!id} onOpenChange={(o) => !o && onClose()}>
+    <Drawer
+      open={!!id}
+      onOpenChange={(o) => {
+        if (!o) {
+          setOffboarding(false)
+          setReason('')
+          onClose()
+        }
+      }}
+    >
       <DrawerContent side="right" className="w-full max-w-md overflow-y-auto sm:max-w-lg">
         {!tenant.data ? (
           <div className="space-y-3">
@@ -386,17 +439,68 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
               </div>
             )}
 
-            {tenant.data.status === 'active' && (
-              <Button
-                variant="destructive"
-                className="mt-2"
-                loading={offboard.isPending}
-                onClick={() => {
-                  if (confirm('Offboard this tenant? This frees their unit and disables their login.')) {
-                    offboard.mutate()
-                  }
-                }}
-              >
+            {tenant.data.status === 'inactive' ? (
+              <div className="mt-2 space-y-3 rounded-lg border border-border bg-muted/30 p-3">
+                <div>
+                  <p className="text-sm font-medium">This tenant is offboarded</p>
+                  {tenant.data.offboardReason && (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Reason: {tenant.data.offboardReason}
+                      {tenant.data.offboardedAt && ` · ${formatDate(tenant.data.offboardedAt)}`}
+                    </p>
+                  )}
+                </div>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  loading={restore.isPending}
+                  onClick={() => restore.mutate()}
+                >
+                  <RotateCcw className="size-4" />
+                  Restore tenant
+                </Button>
+              </div>
+            ) : offboarding ? (
+              <div className="mt-2 space-y-3 rounded-lg border border-destructive/30 bg-destructive/[0.03] p-3">
+                <div className="space-y-1.5">
+                  <label htmlFor="offboard-reason" className="text-sm font-medium">
+                    Reason for offboarding <span className="text-destructive">*</span>
+                  </label>
+                  <Textarea
+                    id="offboard-reason"
+                    placeholder="e.g. Lease ended, tenant relocated…"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    This frees their unit and disables their login. You can restore them later.
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => {
+                      setOffboarding(false)
+                      setReason('')
+                    }}
+                    disabled={offboard.isPending}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    className="flex-1"
+                    loading={offboard.isPending}
+                    disabled={reason.trim().length < 3}
+                    onClick={() => offboard.mutate()}
+                  >
+                    Confirm offboard
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="destructive" className="mt-2" onClick={() => setOffboarding(true)}>
                 Offboard tenant
               </Button>
             )}

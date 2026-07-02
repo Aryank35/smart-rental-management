@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { Bell, Eye, Plus, Trash2 } from 'lucide-react'
+import { Bell, Eye, Plus, Search, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { ConfirmDeleteModal } from '@/components/ui/confirm-delete'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
@@ -47,15 +48,25 @@ export function AdminNoticesPage() {
   const notices = useAdminNotices()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [toDelete, setToDelete] = useState<{ id: string; title: string } | null>(null)
 
   const remove = useMutation({
     mutationFn: (id: string) => deleteNotice(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.notices() })
       toast.success('Notice deleted.')
+      setToDelete(null)
     },
     onError: (err: Error) => toast.error(err.message),
   })
+
+  const filtered = useMemo(() => {
+    const rows = notices.data ?? []
+    const q = query.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((n) => [n.title, n.excerpt, n.category].join(' ').toLowerCase().includes(q))
+  }, [notices.data, query])
 
   return (
     <PageContainer
@@ -85,7 +96,18 @@ export function AdminNoticesPage() {
         />
       ) : (
         <div className="space-y-3">
-          {notices.data.map((n) => {
+          <div className="max-w-sm">
+            <Input
+              placeholder="Search notices…"
+              leadingIcon={<Search />}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          {filtered.length === 0 ? (
+            <EmptyState icon={Search} title="No matching notices" description="Try a different search." className="py-10" />
+          ) : (
+            filtered.map((n) => {
             const cat = noticeCategoryBadge(n.category)
             return (
               <Card key={n.id}>
@@ -114,7 +136,7 @@ export function AdminNoticesPage() {
                       size="icon"
                       className="size-8 text-destructive hover:text-destructive"
                       aria-label="Delete notice"
-                      onClick={() => remove.mutate(n.id)}
+                      onClick={() => setToDelete({ id: n.id, title: n.title })}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -122,11 +144,21 @@ export function AdminNoticesPage() {
                 </CardContent>
               </Card>
             )
-          })}
+          })
+          )}
         </div>
       )}
 
       <NoticeFormModal open={open} onOpenChange={setOpen} />
+      <ConfirmDeleteModal
+        open={!!toDelete}
+        onOpenChange={(o) => !o && setToDelete(null)}
+        onConfirm={() => toDelete && remove.mutate(toDelete.id)}
+        loading={remove.isPending}
+        title="Delete this notice?"
+        itemLabel={toDelete?.title}
+        actionLabel="Delete notice"
+      />
     </PageContainer>
   )
 }

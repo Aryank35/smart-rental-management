@@ -1,8 +1,9 @@
-import { useMemo } from 'react'
-import { IndianRupee, Receipt, TrendingUp } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { IndianRupee, Receipt, Search, TrendingUp } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Input } from '@/components/ui/input'
 import { PageContainer } from '@/components/layout/page-container'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -21,6 +22,7 @@ import { ErrorState, StatCard } from './components/admin-ui'
 
 export function AdminPaymentsPage() {
   const payments = usePayments()
+  const [query, setQuery] = useState('')
 
   const stats = useMemo(() => {
     const rows = payments.data ?? []
@@ -34,6 +36,15 @@ export function AdminPaymentsPage() {
         .reduce((s, p) => s + p.amount, 0),
     }
   }, [payments.data])
+
+  const filtered = useMemo(() => {
+    const rows = payments.data ?? []
+    const q = query.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((p) =>
+      [p.tenantName, billTypeLabels[p.type], p.period, p.method, p.receiptNo].join(' ').toLowerCase().includes(q)
+    )
+  }, [payments.data, query])
 
   return (
     <PageContainer title="Payments" description="A ledger of every payment received.">
@@ -74,7 +85,19 @@ export function AdminPaymentsPage() {
               className="py-12"
             />
           ) : (
-            <Card>
+            <div className="space-y-4">
+              <div className="max-w-sm">
+                <Input
+                  placeholder="Search by tenant, type, receipt…"
+                  leadingIcon={<Search />}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              {filtered.length === 0 ? (
+                <EmptyState icon={Search} title="No matching payments" description="Try a different search." className="py-12" />
+              ) : (
+              <Card>
               <CardContent className="p-0 sm:p-2">
                 <TableWrapper>
                   <Table>
@@ -90,7 +113,7 @@ export function AdminPaymentsPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {payments.data.map((p) => (
+                      {filtered.map((p) => (
                         <TableRow key={p.id}>
                           <TableCell className="font-medium">{p.tenantName}</TableCell>
                           <TableCell>
@@ -113,7 +136,9 @@ export function AdminPaymentsPage() {
                   </Table>
                 </TableWrapper>
               </CardContent>
-            </Card>
+              </Card>
+              )}
+            </div>
           )}
         </div>
       )}
