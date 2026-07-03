@@ -26,6 +26,8 @@ export const unitSchema = z.object({
   sizeSqft: z.coerce.number().min(0).max(100000),
   rentAmount: z.coerce.number().min(0, 'Rent is required').max(10000000),
   depositAmount: z.coerce.number().min(0).max(10000000),
+  furnished: z.enum(['unfurnished', 'semi-furnished', 'fully-furnished']),
+  amenities: z.array(z.string()).max(30),
 })
 export type UnitInput = z.infer<typeof unitSchema>
 
@@ -99,6 +101,8 @@ export type StaffInput = z.infer<typeof staffSchema>
 
 export const offboardSchema = z.object({
   reason: z.string().trim().min(3, 'Please give a reason').max(300),
+  depositDeduction: z.coerce.number().min(0).max(10000000),
+  depositDeductionNote: z.string().trim().max(300).optional(),
 })
 export type OffboardInput = z.infer<typeof offboardSchema>
 

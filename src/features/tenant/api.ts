@@ -2,6 +2,7 @@ import { api } from '@/lib/api-client'
 import type {
   Complaint,
   Notice,
+  OutstandingBill,
   PaymentMethod,
   RentDetails,
   RentPayment,
@@ -43,6 +44,10 @@ export function getRentHistory(): Promise<RentPayment[]> {
 
 export function getUtilityBills(): Promise<UtilityBillsDetails> {
   return api.get<UtilityBillsDetails>('/tenant/bills')
+}
+
+export function getOutstandingBills(): Promise<OutstandingBill[]> {
+  return api.get<OutstandingBill[]>('/tenant/outstanding')
 }
 
 export function getComplaints(): Promise<Complaint[]> {

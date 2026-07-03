@@ -47,7 +47,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { createTenant, offboardTenant, restoreTenant } from '@/features/admin/api'
 import { adminKeys, useTenant, useTenants, useVacantUnits } from '@/features/admin/queries'
 import { tenantSchema, type TenantInput } from '@/features/admin/schemas'
-import { billTypeLabels } from '@/features/admin/utils'
+import { billTypeLabels, furnishingLabels } from '@/features/admin/utils'
 import { paymentStatusBadge } from '@/features/tenant/utils'
 import { toast } from '@/hooks/use-toast'
 import { formatCurrency, formatDate } from '@/lib/utils'
@@ -326,6 +326,15 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
   const tenant = useTenant(id)
   const [offboarding, setOffboarding] = useState(false)
   const [reason, setReason] = useState('')
+  const [deduction, setDeduction] = useState('')
+  const [deductionNote, setDeductionNote] = useState('')
+
+  const resetOffboardForm = () => {
+    setOffboarding(false)
+    setReason('')
+    setDeduction('')
+    setDeductionNote('')
+  }
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: adminKeys.tenants() })
@@ -336,12 +345,16 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
   }
 
   const offboard = useMutation({
-    mutationFn: () => offboardTenant(id as string, reason.trim()),
-    onSuccess: () => {
+    mutationFn: () =>
+      offboardTenant(id as string, {
+        reason: reason.trim(),
+        depositDeduction: Number(deduction) || 0,
+        depositDeductionNote: deductionNote.trim(),
+      }),
+    onSuccess: (r) => {
       invalidateAll()
-      toast.success('Tenant offboarded and unit freed.')
-      setOffboarding(false)
-      setReason('')
+      toast.success(`Tenant offboarded. ${formatCurrency(r.depositRefunded)} deposit to refund.`)
+      resetOffboardForm()
       onClose()
     },
     onError: (err: Error) => toast.error(err.message),
@@ -362,8 +375,7 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
       open={!!id}
       onOpenChange={(o) => {
         if (!o) {
-          setOffboarding(false)
-          setReason('')
+          resetOffboardForm()
           onClose()
         }
       }}
@@ -392,6 +404,20 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
               <Info label="Moved in" value={formatDate(tenant.data.movedInAt)} />
               <Info label="Agreement ends" value={formatDate(tenant.data.agreementEndsAt)} />
             </div>
+
+            {(tenant.data.amenities.length > 0 || tenant.data.furnished) && (
+              <div>
+                <h4 className="mb-2 text-sm font-semibold">Unit facilities</h4>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="secondary">{furnishingLabels[tenant.data.furnished]}</Badge>
+                  {tenant.data.amenities.map((a) => (
+                    <Badge key={a} variant="outline">
+                      {a}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div>
               <h4 className="mb-2 text-sm font-semibold">Bills</h4>
@@ -450,6 +476,23 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
                     </p>
                   )}
                 </div>
+                {tenant.data.deposit.settled && (
+                  <div className="rounded-md border border-border bg-card p-2.5 text-sm">
+                    <p className="mb-1 font-medium">Deposit settlement</p>
+                    <SettleRow label="Deposit" value={formatCurrency(tenant.data.deposit.amount)} />
+                    <SettleRow
+                      label="Deducted"
+                      value={formatCurrency(tenant.data.deposit.deducted)}
+                      emphasize={tenant.data.deposit.deducted > 0}
+                    />
+                    <SettleRow label="Refunded" value={formatCurrency(tenant.data.deposit.refunded ?? 0)} />
+                    {tenant.data.deposit.deducted > 0 && tenant.data.deposit.deductionNote && (
+                      <p className="mt-1 border-t border-border pt-1 text-xs text-muted-foreground">
+                        {tenant.data.deposit.deductionNote}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <Button
                   variant="outline"
                   className="w-full"
@@ -472,27 +515,57 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    This frees their unit and disables their login. You can restore them later.
-                  </p>
                 </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="offboard-deduction" className="text-sm font-medium">
+                    Deposit deduction (₹) — for any damages/mishaps
+                  </label>
+                  <Input
+                    id="offboard-deduction"
+                    type="number"
+                    min={0}
+                    max={tenant.data.securityDeposit}
+                    placeholder="0"
+                    value={deduction}
+                    onChange={(e) => setDeduction(e.target.value)}
+                  />
+                  {Number(deduction) > 0 && (
+                    <Input
+                      placeholder="Reason for the deduction"
+                      value={deductionNote}
+                      onChange={(e) => setDeductionNote(e.target.value)}
+                    />
+                  )}
+                </div>
+
+                <div className="rounded-md bg-card p-2.5 text-sm">
+                  <SettleRow label="Deposit held" value={formatCurrency(tenant.data.securityDeposit)} />
+                  <SettleRow
+                    label="Deducting"
+                    value={formatCurrency(Math.min(Number(deduction) || 0, tenant.data.securityDeposit))}
+                    emphasize={Number(deduction) > 0}
+                  />
+                  <SettleRow
+                    label="Refund to tenant"
+                    value={formatCurrency(
+                      tenant.data.securityDeposit - Math.min(Number(deduction) || 0, tenant.data.securityDeposit)
+                    )}
+                  />
+                </div>
+
+                <p className="text-xs text-muted-foreground">
+                  Offboarding frees their unit and disables their login. You can restore them later.
+                </p>
                 <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => {
-                      setOffboarding(false)
-                      setReason('')
-                    }}
-                    disabled={offboard.isPending}
-                  >
+                  <Button variant="outline" className="flex-1" onClick={resetOffboardForm} disabled={offboard.isPending}>
                     Cancel
                   </Button>
                   <Button
                     variant="destructive"
                     className="flex-1"
                     loading={offboard.isPending}
-                    disabled={reason.trim().length < 3}
+                    disabled={reason.trim().length < 3 || (Number(deduction) > 0 && !deductionNote.trim())}
                     onClick={() => offboard.mutate()}
                   >
                     Confirm offboard
@@ -516,6 +589,17 @@ function Info({ label, value }: { label: string; value: string }) {
     <div className="rounded-md bg-muted/40 p-2.5">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-0.5 truncate font-medium">{value}</p>
+    </div>
+  )
+}
+
+function SettleRow({ label, value, emphasize }: { label: string; value: string; emphasize?: boolean }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={emphasize ? 'font-medium tabular-nums text-destructive' : 'font-medium tabular-nums'}>
+        {value}
+      </span>
     </div>
   )
 }

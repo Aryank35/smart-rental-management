@@ -199,6 +199,8 @@ export async function getProperty(req: Request, res: Response) {
         sizeSqft: u.sizeSqft,
         rentAmount: u.rentAmount,
         depositAmount: u.depositAmount,
+        furnished: u.furnished,
+        amenities: u.amenities ?? [],
         status: u.status,
         tenantName: tenant?.name ?? null,
         tenancyId: tenancy?._id.toString() ?? null,
@@ -368,6 +370,8 @@ export async function createTenant(req: Request, res: Response) {
     dueDayOfMonth: dueDay,
     penaltyPerDay: orgDoc?.settings?.penaltyPerDay ?? 100,
     graceDays: orgDoc?.settings?.graceDays ?? 3,
+    furnished: unit.furnished,
+    amenities: unit.amenities ?? [],
   })
 
   unit.status = 'occupied'
@@ -421,6 +425,15 @@ export async function getTenant(req: Request, res: Response) {
     agreementEndsAt: tenancy.agreementEndsAt.toISOString(),
     offboardReason: tenancy.offboardReason ?? null,
     offboardedAt: tenancy.offboardedAt ? tenancy.offboardedAt.toISOString() : null,
+    furnished: tenancy.furnished ?? 'unfurnished',
+    amenities: tenancy.amenities ?? [],
+    deposit: {
+      amount: tenancy.securityDeposit,
+      settled: tenancy.depositSettled ?? false,
+      deducted: tenancy.depositDeducted ?? 0,
+      deductionNote: tenancy.depositDeductionNote ?? '',
+      refunded: tenancy.depositRefunded ?? null,
+    },
     bills: bills.map((b) => ({
       id: b._id.toString(),
       type: b.type,
@@ -467,13 +480,18 @@ export async function updateTenant(req: Request, res: Response) {
   res.json({ id: tenancy._id.toString() })
 }
 
-/** Vacate a tenant: free the unit, mark tenancy vacated and the login inactive. */
+/** Vacate a tenant: free the unit, settle the deposit, disable the login. */
 export async function offboardTenant(req: Request, res: Response) {
   const org = orgId(req)
-  const { reason } = offboardSchema.parse(req.body)
+  const { reason, depositDeduction, depositDeductionNote } = offboardSchema.parse(req.body)
   const tenancy = await Tenancy.findOne({ _id: req.params.id, org })
   if (!tenancy) throw new HttpError(404, 'Tenant not found.')
   if (tenancy.occupancy === 'vacated') throw new HttpError(409, 'Tenant is already offboarded.')
+
+  const deduction = Math.min(depositDeduction, tenancy.securityDeposit)
+  if (depositDeduction > 0 && !depositDeductionNote.trim()) {
+    throw new HttpError(400, 'Add a note explaining the deposit deduction.')
+  }
 
   if (tenancy.unit) {
     await Unit.updateOne(
@@ -484,9 +502,17 @@ export async function offboardTenant(req: Request, res: Response) {
   tenancy.occupancy = 'vacated'
   tenancy.offboardReason = reason
   tenancy.offboardedAt = new Date()
+  tenancy.depositSettled = true
+  tenancy.depositDeducted = deduction
+  tenancy.depositDeductionNote = depositDeductionNote
+  tenancy.depositRefunded = tenancy.securityDeposit - deduction
   await tenancy.save()
   await User.updateOne({ _id: tenancy.user }, { $set: { status: 'inactive' } })
-  res.json({ id: tenancy._id.toString() })
+  res.json({
+    id: tenancy._id.toString(),
+    depositDeducted: deduction,
+    depositRefunded: tenancy.depositRefunded,
+  })
 }
 
 /** Restore a mistakenly-offboarded tenant, re-occupying their unit if still free. */
@@ -509,6 +535,10 @@ export async function restoreTenant(req: Request, res: Response) {
   tenancy.occupancy = 'active'
   tenancy.offboardReason = null
   tenancy.offboardedAt = null
+  tenancy.depositSettled = false
+  tenancy.depositDeducted = 0
+  tenancy.depositDeductionNote = ''
+  tenancy.depositRefunded = null
   await tenancy.save()
   await User.updateOne({ _id: tenancy.user }, { $set: { status: 'active' } })
   res.json({ id: tenancy._id.toString() })

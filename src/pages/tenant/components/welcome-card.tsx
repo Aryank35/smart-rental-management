@@ -40,6 +40,20 @@ export function WelcomeCard({ tenancy }: { tenancy: Tenancy }) {
               <CalendarDays className="size-4" /> Lease till {formatDate(tenancy.agreementEndsAt)}
             </span>
           </div>
+          {tenancy.amenities && tenancy.amenities.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {tenancy.furnished && (
+                <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs font-medium capitalize">
+                  {tenancy.furnished.replace('-', ' ')}
+                </span>
+              )}
+              {tenancy.amenities.slice(0, 6).map((a) => (
+                <span key={a} className="rounded-full bg-white/15 px-2 py-0.5 text-xs font-medium">
+                  {a}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         <Badge className={`border-0 ${badge.className}`}>
           <span className="size-1.5 rounded-full bg-current" />

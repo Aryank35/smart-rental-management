@@ -132,6 +132,8 @@ export async function seedDatabase() {
       sizeSqft: 850,
       rentAmount: rent,
       depositAmount: rent * 2,
+      furnished: 'semi-furnished',
+      amenities: ['AC', 'WiFi', 'Parking', 'Geyser', 'Power Backup'],
       status: 'vacant',
     })
   type UnitDocT = Awaited<ReturnType<typeof mkUnit>>
@@ -183,6 +185,8 @@ export async function seedDatabase() {
       dueDayOfMonth: 5,
       penaltyPerDay: 100,
       graceDays: 3,
+      furnished: opts.unit.furnished,
+      amenities: opts.unit.amenities,
     })
     opts.unit.status = 'occupied'
     opts.unit.currentTenancy = tenancy._id

@@ -27,6 +27,17 @@ const tenancySchema = new Schema(
     dueDayOfMonth: { type: Number, default: 5 },
     penaltyPerDay: { type: Number, default: 100 },
     graceDays: { type: Number, default: 3 },
+
+    // Denormalized unit facilities (copied at assignment, for tenant display).
+    furnished: { type: String, default: 'unfurnished' },
+    amenities: { type: [String], default: [] },
+
+    // Security-deposit settlement (set at offboard, cleared on restore).
+    depositSettled: { type: Boolean, default: false },
+    depositDeducted: { type: Number, default: 0 },
+    depositDeductionNote: { type: String, default: '' },
+    /** Amount returned to the tenant after deductions; null until settled. */
+    depositRefunded: { type: Number, default: null },
   },
   { timestamps: true }
 )

@@ -12,6 +12,14 @@ const unitSchema = new Schema(
     sizeSqft: { type: Number, default: 0 },
     rentAmount: { type: Number, required: true },
     depositAmount: { type: Number, default: 0 },
+    // Facilities / furnishing
+    furnished: {
+      type: String,
+      enum: ['unfurnished', 'semi-furnished', 'fully-furnished'],
+      default: 'unfurnished',
+    },
+    /** Amenities available in the unit, e.g. ['AC','WiFi','Parking']. */
+    amenities: { type: [String], default: [] },
     status: {
       type: String,
       enum: ['vacant', 'occupied', 'maintenance'],

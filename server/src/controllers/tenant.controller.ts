@@ -108,6 +108,8 @@ export async function getDashboard(req: Request, res: Response) {
       occupancy: tenancy.occupancy,
       movedInAt: tenancy.movedInAt.toISOString(),
       agreementEndsAt: tenancy.agreementEndsAt.toISOString(),
+      furnished: tenancy.furnished ?? 'unfurnished',
+      amenities: tenancy.amenities ?? [],
     },
     summary: {
       monthlyRent: tenancy.monthlyRent,
@@ -153,6 +155,13 @@ export async function getRentDetails(req: Request, res: Response) {
       perDay: tenancy.penaltyPerDay,
       graceDays: tenancy.graceDays,
       accrued: accruedPenalty,
+    },
+    deposit: {
+      amount: tenancy.securityDeposit,
+      settled: tenancy.depositSettled ?? false,
+      deducted: tenancy.depositDeducted ?? 0,
+      deductionNote: tenancy.depositDeductionNote ?? '',
+      refunded: tenancy.depositRefunded ?? null,
     },
   })
 }
@@ -254,6 +263,29 @@ export async function payBills(req: Request, res: Response) {
     paidOn: paidOn.toISOString(),
     receiptNos: targets.map((b) => b.receiptNo),
   })
+}
+
+/** All unpaid bills (pending + overdue) for selection on the Payments page. */
+export async function getOutstandingBills(req: Request, res: Response) {
+  const userId = req.auth!.sub
+  await getTenancyOrThrow(userId)
+
+  const bills = await Bill.find({ user: userId })
+  const unpaid = bills
+    .filter(isUnpaid)
+    .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())
+
+  res.json(
+    unpaid.map((b) => ({
+      id: b._id.toString(),
+      type: b.type,
+      label: billLabel(b),
+      period: b.period,
+      amount: b.amount,
+      dueDate: b.dueDate.toISOString(),
+      status: effectiveStatus(b),
+    }))
+  )
 }
 
 export async function getComplaints(req: Request, res: Response) {

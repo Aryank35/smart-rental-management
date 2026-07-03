@@ -53,8 +53,14 @@ export const createTenant = (input: TenantInput) =>
   api.post<{ id: string; userId: string }>('/admin/tenants', input)
 export const updateTenant = (id: string, input: Record<string, unknown>) =>
   api.patch<{ id: string }>(`/admin/tenants/${id}`, input)
-export const offboardTenant = (id: string, reason: string) =>
-  api.post<{ id: string }>(`/admin/tenants/${id}/offboard`, { reason })
+export const offboardTenant = (
+  id: string,
+  input: { reason: string; depositDeduction: number; depositDeductionNote?: string }
+) =>
+  api.post<{ id: string; depositDeducted: number; depositRefunded: number }>(
+    `/admin/tenants/${id}/offboard`,
+    input
+  )
 export const restoreTenant = (id: string) =>
   api.post<{ id: string }>(`/admin/tenants/${id}/restore`)
 

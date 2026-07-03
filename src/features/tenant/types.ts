@@ -29,6 +29,28 @@ export interface Tenancy {
   movedInAt: string
   /** ISO date the agreement ends. */
   agreementEndsAt: string
+  furnished?: string
+  amenities?: string[]
+}
+
+/** Security-deposit status and settlement, shown to the tenant. */
+export interface DepositInfo {
+  amount: number
+  settled: boolean
+  deducted: number
+  deductionNote: string
+  refunded: number | null
+}
+
+/** A single unpaid bill selectable on the Payments page. */
+export interface OutstandingBill {
+  id: string
+  type: UtilityBillType | 'rent' | 'penalty'
+  label: string
+  period: string
+  amount: number
+  dueDate: string
+  status: PaymentStatus
 }
 
 /** Headline financial figures shown as summary cards. */
@@ -110,6 +132,7 @@ export interface RentDetails {
     /** Penalty currently accrued on overdue amounts. */
     accrued: number
   }
+  deposit: DepositInfo
 }
 
 /** A single rent billing period and its payment state. */

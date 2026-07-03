@@ -65,6 +65,8 @@ export interface PropertyRow {
   createdAt: string
 }
 
+export type Furnishing = 'unfurnished' | 'semi-furnished' | 'fully-furnished'
+
 export interface UnitRow {
   id: string
   label: string
@@ -74,6 +76,8 @@ export interface UnitRow {
   sizeSqft: number
   rentAmount: number
   depositAmount: number
+  furnished: Furnishing
+  amenities: string[]
   status: UnitStatus
   tenantName: string | null
   tenancyId: string | null
@@ -127,6 +131,15 @@ export interface TenantDetail {
   agreementEndsAt: string
   offboardReason: string | null
   offboardedAt: string | null
+  furnished: Furnishing
+  amenities: string[]
+  deposit: {
+    amount: number
+    settled: boolean
+    deducted: number
+    deductionNote: string
+    refunded: number | null
+  }
   bills: {
     id: string
     type: BillType

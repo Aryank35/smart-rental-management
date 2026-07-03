@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { CalendarClock } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -8,6 +9,7 @@ import { paymentStatusBadge } from '@/features/tenant/utils'
 import type { UpcomingPayment } from '@/features/tenant/types'
 
 export function UpcomingPayments({ payments }: { payments: UpcomingPayment[] }) {
+  const navigate = useNavigate()
   const total = payments.reduce((sum, p) => sum + p.amount, 0)
 
   return (
@@ -61,7 +63,9 @@ export function UpcomingPayments({ payments }: { payments: UpcomingPayment[] }) 
               <p className="text-xs text-muted-foreground">Total due</p>
               <p className="text-lg font-bold tabular-nums">{formatCurrency(total)}</p>
             </div>
-            <Button size="sm">Pay all</Button>
+            <Button size="sm" onClick={() => navigate('/app/payments')}>
+              Pay all
+            </Button>
           </div>
         </>
       )}

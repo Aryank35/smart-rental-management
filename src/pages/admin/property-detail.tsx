@@ -20,6 +20,13 @@ import {
   ModalTitle,
 } from '@/components/ui/modal'
 import { PageContainer } from '@/components/layout/page-container'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -33,9 +40,9 @@ import {
 import { createUnit, deleteProperty, deleteUnit } from '@/features/admin/api'
 import { adminKeys, useProperty } from '@/features/admin/queries'
 import { unitSchema, type UnitInput } from '@/features/admin/schemas'
-import { propertyTypeLabels, unitStatusBadge } from '@/features/admin/utils'
+import { AMENITY_OPTIONS, furnishingLabels, propertyTypeLabels, unitStatusBadge } from '@/features/admin/utils'
 import { toast } from '@/hooks/use-toast'
-import { formatCurrency } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
 import { ErrorState } from './components/admin-ui'
 
 export function AdminPropertyDetailPage() {
@@ -161,6 +168,7 @@ export function AdminPropertyDetailPage() {
                         <TableHead>Unit</TableHead>
                         <TableHead className="hidden sm:table-cell">Floor</TableHead>
                         <TableHead className="hidden md:table-cell">Config</TableHead>
+                        <TableHead className="hidden lg:table-cell">Facilities</TableHead>
                         <TableHead className="text-right">Rent</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Tenant</TableHead>
@@ -176,6 +184,25 @@ export function AdminPropertyDetailPage() {
                             <TableCell className="hidden sm:table-cell">{u.floor}</TableCell>
                             <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
                               {u.bedrooms}BHK · {u.bathrooms} bath
+                            </TableCell>
+                            <TableCell className="hidden lg:table-cell">
+                              <span className="text-xs text-muted-foreground">
+                                {furnishingLabels[u.furnished]}
+                              </span>
+                              {u.amenities.length > 0 && (
+                                <div className="mt-1 flex flex-wrap gap-1">
+                                  {u.amenities.slice(0, 3).map((a) => (
+                                    <Badge key={a} variant="outline" className="text-[10px]">
+                                      {a}
+                                    </Badge>
+                                  ))}
+                                  {u.amenities.length > 3 && (
+                                    <span className="text-[10px] text-muted-foreground">
+                                      +{u.amenities.length - 3}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
                               {formatCurrency(u.rentAmount)}
@@ -250,11 +277,29 @@ function UnitFormModal({
     register,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { errors },
   } = useForm<UnitInput>({
     resolver: zodResolver(unitSchema),
-    defaultValues: { label: '', floor: 1, bedrooms: 2, bathrooms: 1, sizeSqft: 0, rentAmount: 0, depositAmount: 0 },
+    defaultValues: {
+      label: '',
+      floor: 1,
+      bedrooms: 2,
+      bathrooms: 1,
+      sizeSqft: 0,
+      rentAmount: 0,
+      depositAmount: 0,
+      furnished: 'unfurnished',
+      amenities: [],
+    },
   })
+
+  const amenities = watch('amenities') ?? []
+  const toggleAmenity = (a: string) =>
+    setValue('amenities', amenities.includes(a) ? amenities.filter((x) => x !== a) : [...amenities, a], {
+      shouldDirty: true,
+    })
 
   const mutation = useMutation({
     mutationFn: (input: UnitInput) => createUnit(propertyId, input),
@@ -304,6 +349,45 @@ function UnitFormModal({
               <Input id="depositAmount" type="number" placeholder="32000" {...register('depositAmount')} />
             </FormField>
           </div>
+
+          <FormField label="Furnishing">
+            <Select value={watch('furnished')} onValueChange={(v) => setValue('furnished', v as UnitInput['furnished'])}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(furnishingLabels).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+
+          <FormField label="Amenities / facilities">
+            <div className="flex flex-wrap gap-2">
+              {AMENITY_OPTIONS.map((a) => {
+                const active = amenities.includes(a)
+                return (
+                  <button
+                    key={a}
+                    type="button"
+                    onClick={() => toggleAmenity(a)}
+                    className={cn(
+                      'rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
+                      active
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border text-muted-foreground hover:bg-accent'
+                    )}
+                  >
+                    {a}
+                  </button>
+                )
+              })}
+            </div>
+          </FormField>
+
           <ModalFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={mutation.isPending}>
               Cancel

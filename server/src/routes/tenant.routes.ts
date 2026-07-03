@@ -6,6 +6,7 @@ import {
   getDashboard,
   getDocuments,
   getNotices,
+  getOutstandingBills,
   getPaymentHistory,
   getRentDetails,
   getRentHistory,
@@ -24,6 +25,7 @@ tenantRouter.get('/rent', asyncHandler(getRentDetails))
 tenantRouter.get('/rent/history', asyncHandler(getRentHistory))
 tenantRouter.post('/pay', asyncHandler(payBills))
 tenantRouter.get('/bills', asyncHandler(getUtilityBills))
+tenantRouter.get('/outstanding', asyncHandler(getOutstandingBills))
 tenantRouter.get('/complaints', asyncHandler(getComplaints))
 tenantRouter.post('/complaints', asyncHandler(createComplaint))
 tenantRouter.get('/notices', asyncHandler(getNotices))

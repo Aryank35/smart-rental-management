@@ -51,6 +51,28 @@ export const professionLabels: Record<string, string> = {
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 
+export const furnishingLabels: Record<string, string> = {
+  unfurnished: 'Unfurnished',
+  'semi-furnished': 'Semi-furnished',
+  'fully-furnished': 'Fully furnished',
+}
+
+/** Common amenity options offered when defining a unit's facilities. */
+export const AMENITY_OPTIONS = [
+  'AC',
+  'WiFi',
+  'Parking',
+  'Geyser',
+  'Power Backup',
+  'Lift',
+  'Balcony',
+  'Modular Kitchen',
+  'Wardrobe',
+  'Refrigerator',
+  'Washing Machine',
+  'CCTV',
+] as const
+
 /** Human file size, e.g. 1.2 MB. */
 export function formatBytes(bytes: number) {
   if (!bytes) return '—'

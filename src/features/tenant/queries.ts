@@ -3,6 +3,7 @@ import {
   getComplaints,
   getDocuments,
   getNotices,
+  getOutstandingBills,
   getPaymentHistory,
   getRentDetails,
   getRentHistory,
@@ -20,6 +21,7 @@ export const tenantKeys = {
   rent: () => [...tenantKeys.all, 'rent'] as const,
   rentHistory: () => [...tenantKeys.all, 'rent', 'history'] as const,
   utilityBills: () => [...tenantKeys.all, 'bills'] as const,
+  outstanding: () => [...tenantKeys.all, 'outstanding'] as const,
   complaints: () => [...tenantKeys.all, 'complaints'] as const,
   notices: () => [...tenantKeys.all, 'notices'] as const,
   payments: () => [...tenantKeys.all, 'payments'] as const,
@@ -59,6 +61,10 @@ export function useComplaints() {
     queryKey: tenantKeys.complaints(),
     queryFn: getComplaints,
   })
+}
+
+export function useOutstandingBills() {
+  return useQuery({ queryKey: tenantKeys.outstanding(), queryFn: getOutstandingBills })
 }
 
 export function useNotices() {

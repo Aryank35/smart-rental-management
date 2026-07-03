@@ -32,6 +32,8 @@ export const createUnitSchema = z.object({
   sizeSqft: z.coerce.number().min(0).max(100000).default(0),
   rentAmount: z.coerce.number().min(0).max(10000000),
   depositAmount: z.coerce.number().min(0).max(10000000).default(0),
+  furnished: z.enum(['unfurnished', 'semi-furnished', 'fully-furnished']).default('unfurnished'),
+  amenities: z.array(z.string().trim().max(40)).max(30).optional().default([]),
   status: z.enum(['vacant', 'occupied', 'maintenance']).optional(),
 })
 
@@ -83,6 +85,9 @@ export const markPaidSchema = z.object({
 
 export const offboardSchema = z.object({
   reason: z.string().trim().min(3, 'Please give a reason').max(300),
+  /** Amount to deduct from the security deposit for damages/mishaps. */
+  depositDeduction: z.coerce.number().min(0).max(10000000).optional().default(0),
+  depositDeductionNote: z.string().trim().max(300).optional().default(''),
 })
 
 /* -------------------------------- Staff --------------------------------- */
