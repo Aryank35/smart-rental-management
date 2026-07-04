@@ -8,9 +8,11 @@ import type { RentDetails } from '@/features/tenant/types'
 interface RentSummaryProps {
   rent: RentDetails
   onPay: () => void
+  /** Whether the tenant may pay online (owner policy). */
+  canPay?: boolean
 }
 
-export function RentSummary({ rent, onPay }: RentSummaryProps) {
+export function RentSummary({ rent, onPay, canPay = true }: RentSummaryProps) {
   const hasDues = rent.outstandingBalance > 0
 
   return (
@@ -41,9 +43,18 @@ export function RentSummary({ rent, onPay }: RentSummaryProps) {
             </p>
           )}
           <div className="mt-auto pt-4">
-            <Button className="w-full" disabled={!hasDues} onClick={onPay}>
-              {hasDues ? `Pay ${formatCurrency(rent.outstandingBalance)}` : 'All clear'}
+            <Button className="w-full" disabled={!hasDues || !canPay} onClick={onPay}>
+              {!hasDues
+                ? 'All clear'
+                : canPay
+                  ? `Pay ${formatCurrency(rent.outstandingBalance)}`
+                  : 'Recorded by manager'}
             </Button>
+            {hasDues && !canPay && (
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Online payment is off — your manager records payments.
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>

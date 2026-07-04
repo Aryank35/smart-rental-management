@@ -73,6 +73,18 @@ export const AMENITY_OPTIONS = [
   'CCTV',
 ] as const
 
+/** Group rows into [key, rows] pairs, preserving first-seen order. */
+export function groupBy<T>(rows: T[], key: (row: T) => string): [string, T[]][] {
+  const map = new Map<string, T[]>()
+  for (const row of rows) {
+    const k = key(row)
+    const arr = map.get(k)
+    if (arr) arr.push(row)
+    else map.set(k, [row])
+  }
+  return [...map.entries()]
+}
+
 /** Human file size, e.g. 1.2 MB. */
 export function formatBytes(bytes: number) {
   if (!bytes) return '—'

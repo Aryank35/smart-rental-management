@@ -15,6 +15,8 @@ export interface OrgSettings {
   graceDays: number
   supportEmail: string
   supportPhone: string
+  allowTenantSelfPayment: boolean
+  tenantPaymentMethods: string[]
 }
 
 export interface Organization {

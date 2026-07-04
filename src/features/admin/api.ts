@@ -128,5 +128,7 @@ export const updateSettings = (input: SettingsInput) =>
       graceDays: input.graceDays,
       supportEmail: input.supportEmail,
       supportPhone: input.supportPhone,
+      allowTenantSelfPayment: input.allowTenantSelfPayment,
+      tenantPaymentMethods: input.tenantPaymentMethods,
     },
   })

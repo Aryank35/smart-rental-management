@@ -845,6 +845,8 @@ export async function updateSettings(req: Request, res: Response) {
       graceDays: s.graceDays ?? cur.graceDays,
       supportEmail: s.supportEmail ?? cur.supportEmail,
       supportPhone: s.supportPhone ?? cur.supportPhone,
+      allowTenantSelfPayment: s.allowTenantSelfPayment ?? cur.allowTenantSelfPayment,
+      tenantPaymentMethods: s.tenantPaymentMethods ?? cur.tenantPaymentMethods,
     })
   }
   await orgDoc.save()

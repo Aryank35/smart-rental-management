@@ -133,6 +133,11 @@ export interface RentDetails {
     accrued: number
   }
   deposit: DepositInfo
+  /** Owner-controlled payment policy for tenants. */
+  paymentPolicy: {
+    allowSelfPayment: boolean
+    methods: PaymentMethod[]
+  }
 }
 
 /** A single rent billing period and its payment state. */

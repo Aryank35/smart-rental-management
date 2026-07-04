@@ -2,9 +2,10 @@ import { useEffect } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { Building2, KeyRound, SlidersHorizontal } from 'lucide-react'
+import { Building2, CreditCard, KeyRound, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { PageContainer } from '@/components/layout/page-container'
@@ -45,6 +46,9 @@ export function AdminSettingsPage() {
               graceDays: settings.data.settings.graceDays,
               supportEmail: settings.data.settings.supportEmail,
               supportPhone: settings.data.settings.supportPhone,
+              allowTenantSelfPayment: settings.data.settings.allowTenantSelfPayment,
+              tenantPaymentMethods: settings.data.settings
+                .tenantPaymentMethods as SettingsInput['tenantPaymentMethods'],
             }}
           />
           <ChangePasswordForm />
@@ -60,11 +64,22 @@ function OrgSettingsForm({ defaults }: { defaults: SettingsInput }) {
     register,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { errors, isDirty },
   } = useForm<SettingsInput>({
     resolver: zodResolver(settingsSchema),
     defaultValues: defaults,
   })
+
+  const allowSelf = watch('allowTenantSelfPayment')
+  const methods = watch('tenantPaymentMethods') ?? []
+  const toggleMethod = (m: SettingsInput['tenantPaymentMethods'][number]) =>
+    setValue(
+      'tenantPaymentMethods',
+      methods.includes(m) ? methods.filter((x) => x !== m) : [...methods, m],
+      { shouldDirty: true }
+    )
 
   useEffect(() => {
     reset(defaults)
@@ -84,6 +99,9 @@ function OrgSettingsForm({ defaults }: { defaults: SettingsInput }) {
         graceDays: org.settings.graceDays,
         supportEmail: org.settings.supportEmail,
         supportPhone: org.settings.supportPhone,
+        allowTenantSelfPayment: org.settings.allowTenantSelfPayment,
+        tenantPaymentMethods: org.settings
+          .tenantPaymentMethods as SettingsInput['tenantPaymentMethods'],
       })
       toast.success('Settings saved.')
     },
@@ -130,6 +148,49 @@ function OrgSettingsForm({ defaults }: { defaults: SettingsInput }) {
               <Input id="supportPhone" placeholder="080-xxxxxxx" {...register('supportPhone')} />
             </FormField>
           </div>
+
+          <div className="flex items-center gap-2 pt-2 text-sm font-medium text-muted-foreground">
+            <CreditCard className="size-4" /> Tenant payments
+          </div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
+            <Checkbox
+              className="mt-0.5"
+              checked={allowSelf}
+              onCheckedChange={(v) => setValue('allowTenantSelfPayment', v === true, { shouldDirty: true })}
+            />
+            <span>
+              <span className="text-sm font-medium">Allow tenants to pay online themselves</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                When off, tenants can’t pay online — you record each payment after verifying it. Cash
+                is always recorded by you.
+              </span>
+            </span>
+          </label>
+
+          {allowSelf && (
+            <FormField label="Payment methods tenants can use">
+              <div className="flex flex-wrap gap-2">
+                {(['UPI', 'Card', 'Net Banking'] as const).map((m) => {
+                  const active = methods.includes(m)
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => toggleMethod(m)}
+                      className={
+                        active
+                          ? 'rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground'
+                          : 'rounded-md border border-border px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent'
+                      }
+                    >
+                      {m}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">Cash is owner-only and can’t be enabled for tenants.</p>
+            </FormField>
+          )}
 
           <div className="flex justify-end">
             <Button type="submit" loading={mutation.isPending} disabled={!isDirty}>

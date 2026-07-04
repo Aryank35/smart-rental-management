@@ -17,6 +17,11 @@ const organizationSchema = new Schema(
       graceDays: { type: Number, default: 3 },
       supportEmail: { type: String, default: '' },
       supportPhone: { type: String, default: '' },
+      /** Whether tenants may pay their own bills online. If false, the owner
+       *  records payments after verifying them. */
+      allowTenantSelfPayment: { type: Boolean, default: true },
+      /** Payment methods tenants may use (Cash is always owner-only). */
+      tenantPaymentMethods: { type: [String], default: ['UPI', 'Card', 'Net Banking'] },
     },
   },
   { timestamps: true }
@@ -37,6 +42,9 @@ export function toPublicOrg(org: OrganizationDoc) {
       graceDays: org.settings?.graceDays ?? 3,
       supportEmail: org.settings?.supportEmail ?? '',
       supportPhone: org.settings?.supportPhone ?? '',
+      allowTenantSelfPayment: org.settings?.allowTenantSelfPayment ?? true,
+      tenantPaymentMethods:
+        org.settings?.tenantPaymentMethods ?? ['UPI', 'Card', 'Net Banking'],
     },
   }
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Clock3, MessageSquareWarning, Search, ShieldAlert } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -36,8 +36,9 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { updateComplaint } from '@/features/admin/api'
-import { adminKeys, useAdminComplaints } from '@/features/admin/queries'
+import { adminKeys, useAdminComplaints, useStaff } from '@/features/admin/queries'
 import type { AdminComplaint, ComplaintStatus } from '@/features/admin/types'
+import { groupBy, professionLabels } from '@/features/admin/utils'
 import { complaintPriorityBadge, complaintStatusBadge } from '@/features/tenant/utils'
 import { toast } from '@/hooks/use-toast'
 import { formatDate } from '@/lib/utils'
@@ -143,7 +144,6 @@ export function AdminComplaintsPage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Issue</TableHead>
-                        <TableHead className="hidden md:table-cell">Tenant</TableHead>
                         <TableHead>Priority</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead className="hidden lg:table-cell">Assigned</TableHead>
@@ -151,37 +151,43 @@ export function AdminComplaintsPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filtered.map((c) => {
-                        const status = complaintStatusBadge(c.status)
-                        const priority = complaintPriorityBadge(c.priority)
+                      {groupBy(filtered, (c) => c.tenantName).map(([name, items]) => {
+                        const active = items.filter(
+                          (c) => c.status === 'open' || c.status === 'in-progress'
+                        ).length
                         return (
-                          <TableRow key={c.id}>
-                            <TableCell>
-                              <p className="font-medium">{c.title}</p>
-                              <p className="font-mono text-xs text-muted-foreground">
-                                {c.referenceNo}
-                              </p>
-                            </TableCell>
-                            <TableCell className="hidden text-sm md:table-cell">
-                              {c.tenantName}
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant={priority.variant}>{priority.label}</Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant={status.variant} dot>
-                                {status.label}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">
-                              {c.assignedTo ?? 'Unassigned'}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <Button variant="outline" size="sm" onClick={() => setManage(c)}>
-                                Manage
-                              </Button>
-                            </TableCell>
-                          </TableRow>
+                          <ComplaintGroup key={name} name={name} count={items.length} active={active}>
+                            {items.map((c) => {
+                              const status = complaintStatusBadge(c.status)
+                              const priority = complaintPriorityBadge(c.priority)
+                              return (
+                                <TableRow key={c.id}>
+                                  <TableCell>
+                                    <p className="font-medium">{c.title}</p>
+                                    <p className="font-mono text-xs text-muted-foreground">
+                                      {c.referenceNo}
+                                    </p>
+                                  </TableCell>
+                                  <TableCell>
+                                    <Badge variant={priority.variant}>{priority.label}</Badge>
+                                  </TableCell>
+                                  <TableCell>
+                                    <Badge variant={status.variant} dot>
+                                      {status.label}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">
+                                    {c.assignedTo ?? 'Unassigned'}
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    <Button variant="outline" size="sm" onClick={() => setManage(c)}>
+                                      Manage
+                                    </Button>
+                                  </TableCell>
+                                </TableRow>
+                              )
+                            })}
+                          </ComplaintGroup>
                         )
                       })}
                     </TableBody>
@@ -198,6 +204,37 @@ export function AdminComplaintsPage() {
   )
 }
 
+/** Tenant group header row + that tenant's complaint rows (5-column table). */
+function ComplaintGroup({
+  name,
+  count,
+  active,
+  children,
+}: {
+  name: string
+  count: number
+  active: number
+  children: ReactNode
+}) {
+  return (
+    <>
+      <TableRow className="bg-muted/50 hover:bg-muted/50">
+        <TableCell colSpan={5} className="py-2">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold">
+              {name} <span className="font-normal text-muted-foreground">· {count} total</span>
+            </span>
+            {active > 0 && (
+              <span className="text-sm font-medium text-warning">{active} active</span>
+            )}
+          </div>
+        </TableCell>
+      </TableRow>
+      {children}
+    </>
+  )
+}
+
 function ManageComplaintModal({
   complaint,
   onClose,
@@ -206,9 +243,18 @@ function ManageComplaintModal({
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
+  const staff = useStaff()
   const [status, setStatus] = useState<ComplaintStatus>('open')
   const [assignedTo, setAssignedTo] = useState('')
   const [note, setNote] = useState('')
+
+  const UNASSIGNED = '__unassigned__'
+  const staffList = staff.data ?? []
+  // Keep a legacy free-text assignee selectable if it isn't a known option.
+  const isKnown =
+    assignedTo === '' ||
+    assignedTo === 'Anonymous' ||
+    staffList.some((s) => s.name === assignedTo)
 
   // Sync local state whenever a new complaint is opened.
   const [lastId, setLastId] = useState<string | null>(null)
@@ -267,13 +313,25 @@ function ManageComplaintModal({
               </Select>
             </FormField>
 
-            <FormField label="Assigned to" htmlFor="assignedTo">
-              <Input
-                id="assignedTo"
-                placeholder="e.g. Maintenance team"
-                value={assignedTo}
-                onChange={(e) => setAssignedTo(e.target.value)}
-              />
+            <FormField label="Assign to">
+              <Select
+                value={assignedTo === '' ? UNASSIGNED : assignedTo}
+                onValueChange={(v) => setAssignedTo(v === UNASSIGNED ? '' : v)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a staff member" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                  <SelectItem value="Anonymous">Anonymous</SelectItem>
+                  {staffList.map((s) => (
+                    <SelectItem key={s.id} value={s.name}>
+                      {s.name} · {professionLabels[s.profession]}
+                    </SelectItem>
+                  ))}
+                  {!isKnown && <SelectItem value={assignedTo}>{assignedTo}</SelectItem>}
+                </SelectContent>
+              </Select>
             </FormField>
 
             <FormField label="Resolution note" htmlFor="note">

@@ -72,6 +72,8 @@ export const settingsSchema = z.object({
   graceDays: z.coerce.number().int().min(0).max(60),
   supportEmail: z.string().trim().max(120).optional().or(z.literal('')),
   supportPhone: z.string().trim().max(20).optional().or(z.literal('')),
+  allowTenantSelfPayment: z.boolean(),
+  tenantPaymentMethods: z.array(z.enum(['UPI', 'Card', 'Net Banking'])),
 })
 export type SettingsInput = z.infer<typeof settingsSchema>
 

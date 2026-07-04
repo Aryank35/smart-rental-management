@@ -38,6 +38,10 @@ export function TenantPaymentsPage() {
   const bills = useMemo(() => outstanding.data ?? [], [outstanding.data])
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
+  const policy = rent.data?.paymentPolicy
+  const canPay = policy?.allowSelfPayment ?? true
+  const policyMethods = policy?.methods ?? (['UPI', 'Card', 'Net Banking'] as const)
+
   // Default: everything selected ("pay all"). Re-syncs when the bill set changes
   // (e.g. after a payment) so the remaining bills are all selected again.
   const idsKey = bills.map((b) => b.id).join(',')
@@ -99,6 +103,15 @@ export function TenantPaymentsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-1">
+                {!canPay && (
+                  <Alert className="mb-3">
+                    <AlertTitle>Online payment is turned off</AlertTitle>
+                    <AlertDescription>
+                      Your property manager records payments after verifying them. Please pay them
+                      directly — these bills are shown here for your reference.
+                    </AlertDescription>
+                  </Alert>
+                )}
                 <label className="flex cursor-pointer items-center gap-3 border-b border-border pb-2 text-sm font-medium">
                   <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
                   Select all ({bills.length})
@@ -135,9 +148,12 @@ export function TenantPaymentsPage() {
                     </p>
                     <p className="text-lg font-bold tabular-nums">{formatCurrency(selectedTotal)}</p>
                   </div>
-                  <Button disabled={selected.size === 0} onClick={() => setPayOpen(true)}>
+                  <Button
+                    disabled={selected.size === 0 || !canPay}
+                    onClick={() => setPayOpen(true)}
+                  >
                     <Wallet className="size-4" />
-                    Pay {formatCurrency(selectedTotal)}
+                    {canPay ? `Pay ${formatCurrency(selectedTotal)}` : 'Recorded by manager'}
                   </Button>
                 </div>
               </CardContent>
@@ -159,6 +175,7 @@ export function TenantPaymentsPage() {
         period={`${selected.size} bill${selected.size === 1 ? '' : 's'} selected`}
         title="Pay bills"
         description="Choose how you'd like to pay the selected bills."
+        methods={[...policyMethods]}
         onConfirm={(method) =>
           payMutation.mutateAsync({ billIds: [...selected], method })
         }

@@ -16,7 +16,7 @@ import {
   TableRow,
   TableWrapper,
 } from '@/components/ui/table'
-import { usePayBills, useUtilityBills } from '@/features/tenant/queries'
+import { usePayBills, useRentDetails, useUtilityBills } from '@/features/tenant/queries'
 import { paymentStatusBadge } from '@/features/tenant/utils'
 import type { UtilityBill, UtilityBillType } from '@/features/tenant/types'
 import { cn, formatCurrency, formatDate, relativeDueLabel } from '@/lib/utils'
@@ -41,8 +41,12 @@ function billTypeLabel(type: UtilityBillType) {
 
 export function BillsPage() {
   const bills = useUtilityBills()
+  const rent = useRentDetails()
   const payMutation = usePayBills()
   const [payOpen, setPayOpen] = useState(false)
+
+  const canPay = rent.data?.paymentPolicy?.allowSelfPayment ?? true
+  const policyMethods = rent.data?.paymentPolicy?.methods ?? (['UPI', 'Card', 'Net Banking'] as const)
 
   const unpaidBills = useMemo(
     () => bills.data?.bills.filter((bill) => bill.status !== 'paid') ?? [],
@@ -58,7 +62,9 @@ export function BillsPage() {
       description="Track electricity and water charges for your room."
       actions={
         bills.data && bills.data.summary.unpaidTotal > 0 ? (
-          <Button onClick={() => setPayOpen(true)}>Pay dues</Button>
+          <Button onClick={() => setPayOpen(true)} disabled={!canPay}>
+            {canPay ? 'Pay dues' : 'Recorded by manager'}
+          </Button>
         ) : null
       }
     >
@@ -122,6 +128,7 @@ export function BillsPage() {
           period="Utility bill dues"
           title="Pay utility bills"
           description="Settle your electricity and water dues securely."
+          methods={[...policyMethods]}
           onConfirm={(method) => payMutation.mutateAsync({ scope: 'utilities', method })}
         />
       )}

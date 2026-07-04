@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -42,7 +42,7 @@ import { adminKeys, useBills, useTenantOptions } from '@/features/admin/queries'
 import { billSchema, type BillInput } from '@/features/admin/schemas'
 import type { BillRow } from '@/features/admin/types'
 import type { PaymentMethod } from '@/features/tenant/types'
-import { billTypeLabels } from '@/features/admin/utils'
+import { billTypeLabels, groupBy } from '@/features/admin/utils'
 import { paymentStatusBadge } from '@/features/tenant/utils'
 import { toast } from '@/hooks/use-toast'
 import { formatCurrency, formatDate } from '@/lib/utils'
@@ -183,7 +183,6 @@ export function AdminBillingPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Tenant</TableHead>
                         <TableHead>Type</TableHead>
                         <TableHead className="hidden sm:table-cell">Period</TableHead>
                         <TableHead className="hidden md:table-cell">Due</TableHead>
@@ -193,41 +192,49 @@ export function AdminBillingPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filtered.map((b) => {
-                        const status = paymentStatusBadge(b.status)
+                      {groupBy(filtered, (b) => b.tenantName).map(([name, tenantBills]) => {
+                        const due = tenantBills
+                          .filter((b) => b.status !== 'paid')
+                          .reduce((s, b) => s + b.amount, 0)
                         return (
-                          <TableRow key={b.id}>
-                            <TableCell className="font-medium">{b.tenantName}</TableCell>
-                            <TableCell>
-                              <Badge variant="secondary">{billTypeLabels[b.type]}</Badge>
-                            </TableCell>
-                            <TableCell className="hidden sm:table-cell">{b.period}</TableCell>
-                            <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                              {formatDate(b.dueDate)}
-                            </TableCell>
-                            <TableCell className="text-right tabular-nums">{formatCurrency(b.amount)}</TableCell>
-                            <TableCell>
-                              <Badge variant={status.variant}>{status.label}</Badge>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex justify-end gap-1">
-                                {b.status !== 'paid' && (
-                                  <Button variant="outline" size="sm" onClick={() => setPayTarget(b)}>
-                                    Mark paid
-                                  </Button>
-                                )}
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="size-8 text-destructive hover:text-destructive"
-                                  aria-label="Delete bill"
-                                  onClick={() => setDeleteTarget(b)}
-                                >
-                                  <Trash2 className="size-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
+                          <BillGroup key={name} name={name} due={due} count={tenantBills.length}>
+                            {tenantBills.map((b) => {
+                              const status = paymentStatusBadge(b.status)
+                              return (
+                                <TableRow key={b.id}>
+                                  <TableCell>
+                                    <Badge variant="secondary">{billTypeLabels[b.type]}</Badge>
+                                  </TableCell>
+                                  <TableCell className="hidden sm:table-cell">{b.period}</TableCell>
+                                  <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
+                                    {formatDate(b.dueDate)}
+                                  </TableCell>
+                                  <TableCell className="text-right tabular-nums">{formatCurrency(b.amount)}</TableCell>
+                                  <TableCell>
+                                    <Badge variant={status.variant}>{status.label}</Badge>
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    <div className="flex justify-end gap-1">
+                                      {b.status !== 'paid' && (
+                                        <Button variant="outline" size="sm" onClick={() => setPayTarget(b)}>
+                                          Mark paid
+                                        </Button>
+                                      )}
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="size-8 text-destructive hover:text-destructive"
+                                        aria-label="Delete bill"
+                                        onClick={() => setDeleteTarget(b)}
+                                      >
+                                        <Trash2 className="size-4" />
+                                      </Button>
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                              )
+                            })}
+                          </BillGroup>
                         )
                       })}
                     </TableBody>
@@ -436,6 +443,37 @@ function defaultDueDate() {
   const d = new Date()
   const due = new Date(d.getFullYear(), d.getMonth(), 5)
   return due.toISOString().slice(0, 10)
+}
+
+/** Tenant group header row + that tenant's bill rows (6-column table). */
+function BillGroup({
+  name,
+  due,
+  count,
+  children,
+}: {
+  name: string
+  due: number
+  count: number
+  children: ReactNode
+}) {
+  return (
+    <>
+      <TableRow className="bg-muted/50 hover:bg-muted/50">
+        <TableCell colSpan={6} className="py-2">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold">
+              {name} <span className="font-normal text-muted-foreground">· {count} bill(s)</span>
+            </span>
+            <span className="text-sm tabular-nums text-muted-foreground">
+              {due > 0 ? `${formatCurrency(due)} due` : 'All paid'}
+            </span>
+          </div>
+        </TableCell>
+      </TableRow>
+      {children}
+    </>
+  )
 }
 
 function BillingSkeleton() {

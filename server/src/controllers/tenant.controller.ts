@@ -5,6 +5,7 @@ import { Bill, effectiveStatus, type BillDoc } from '../models/Bill.js'
 import { Complaint } from '../models/Complaint.js'
 import { Notice } from '../models/Notice.js'
 import { DocumentModel } from '../models/Document.js'
+import { Organization } from '../models/Organization.js'
 import { User } from '../models/User.js'
 import { HttpError } from '../utils/http.js'
 
@@ -126,9 +127,10 @@ export async function getDashboard(req: Request, res: Response) {
 
 export async function getRentDetails(req: Request, res: Response) {
   const userId = req.auth!.sub
-  const [tenancy, bills] = await Promise.all([
-    getTenancyOrThrow(userId),
+  const tenancy = await getTenancyOrThrow(userId)
+  const [bills, org] = await Promise.all([
     Bill.find({ user: userId, type: { $in: ['rent', 'penalty'] } }),
+    Organization.findById(tenancy.org),
   ])
 
   const overdue = bills.filter(isOverdue)
@@ -162,6 +164,10 @@ export async function getRentDetails(req: Request, res: Response) {
       deducted: tenancy.depositDeducted ?? 0,
       deductionNote: tenancy.depositDeductionNote ?? '',
       refunded: tenancy.depositRefunded ?? null,
+    },
+    paymentPolicy: {
+      allowSelfPayment: org?.settings?.allowTenantSelfPayment ?? true,
+      methods: org?.settings?.tenantPaymentMethods ?? ['UPI', 'Card', 'Net Banking'],
     },
   })
 }
@@ -223,9 +229,27 @@ export async function getUtilityBills(req: Request, res: Response) {
 
 export async function payBills(req: Request, res: Response) {
   const userId = req.auth!.sub
-  await getTenancyOrThrow(userId)
+  const tenancy = await getTenancyOrThrow(userId)
 
   const { method, billIds, scope } = paySchema.parse(req.body)
+
+  // Enforce the owner's payment policy: self-payment may be disabled, and Cash
+  // is always owner-only (recorded by the admin after verifying).
+  const org = await Organization.findById(tenancy.org)
+  const allowSelf = org?.settings?.allowTenantSelfPayment ?? true
+  const allowedMethods = org?.settings?.tenantPaymentMethods ?? ['UPI', 'Card', 'Net Banking']
+  if (!allowSelf) {
+    throw new HttpError(
+      403,
+      'Online payment is currently disabled. Your property manager will record your payment after verifying it.'
+    )
+  }
+  if (method === 'Cash') {
+    throw new HttpError(400, 'Cash payments are recorded by your property manager.')
+  }
+  if (!allowedMethods.includes(method)) {
+    throw new HttpError(400, 'That payment method is not available. Please choose another.')
+  }
 
   const all = await Bill.find({ user: userId })
   const unpaid = all.filter(isUnpaid)

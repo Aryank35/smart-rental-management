@@ -164,6 +164,8 @@ export const updateSettingsSchema = z.object({
       graceDays: z.coerce.number().int().min(0).max(60).optional(),
       supportEmail: z.string().trim().max(120).optional(),
       supportPhone: z.string().trim().max(20).optional(),
+      allowTenantSelfPayment: z.boolean().optional(),
+      tenantPaymentMethods: z.array(z.enum(['UPI', 'Card', 'Net Banking'])).optional(),
     })
     .optional(),
 })

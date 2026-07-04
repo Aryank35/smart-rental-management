@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { ChevronsUpDown, LogOut, Menu, Search, Settings, User } from 'lucide-react'
+import { ChevronsUpDown, LogOut, Menu, Settings, User } from 'lucide-react'
 import type { NavSection } from '@/config/navigation'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   Drawer,
@@ -22,6 +21,7 @@ import {
 import { Logo } from './logo'
 import { ThemeToggleButton } from './theme-toggle'
 import { NotificationsMenu } from './notifications-menu'
+import { NavbarSearch } from './navbar-search'
 import { cn, getInitials } from '@/lib/utils'
 
 export interface NavbarUser {
@@ -99,13 +99,7 @@ export function TopNavbar({ sections, user, onSignOut }: TopNavbarProps) {
       </Drawer>
 
       {/* Search */}
-      <div className="hidden max-w-md flex-1 md:block">
-        <Input
-          placeholder="Search…"
-          leadingIcon={<Search />}
-          className="h-9 bg-muted/50"
-        />
-      </div>
+      <NavbarSearch sections={sections} />
 
       <div className="flex flex-1 items-center justify-end gap-1">
         <ThemeToggleButton />

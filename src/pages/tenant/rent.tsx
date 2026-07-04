@@ -57,7 +57,11 @@ export function RentPage() {
           {rent.isLoading || !rent.data ? (
             <RentSummarySkeleton />
           ) : (
-            <RentSummary rent={rent.data} onPay={() => setPayOpen(true)} />
+            <RentSummary
+              rent={rent.data}
+              canPay={rent.data.paymentPolicy.allowSelfPayment}
+              onPay={() => setPayOpen(true)}
+            />
           )}
 
           {history.isLoading || !history.data ? (
@@ -74,6 +78,7 @@ export function RentPage() {
           onOpenChange={setPayOpen}
           amount={rent.data.outstandingBalance}
           period="Outstanding balance"
+          methods={rent.data.paymentPolicy.methods}
           onConfirm={(method) => payMutation.mutateAsync({ scope: 'rent', method })}
         />
       )}

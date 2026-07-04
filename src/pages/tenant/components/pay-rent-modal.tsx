@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Modal,
   ModalContent,
@@ -26,11 +26,13 @@ interface PayRentModalProps {
   period: string
   title?: string
   description?: string
+  /** Methods the tenant may use. Defaults to online methods (no Cash). */
+  methods?: PaymentMethod[]
   /** Settle the bills with the chosen method. Resolves on success. */
   onConfirm: (method: PaymentMethod) => Promise<unknown>
 }
 
-const methods: PaymentMethod[] = ['UPI', 'Card', 'Net Banking', 'Cash']
+const DEFAULT_METHODS: PaymentMethod[] = ['UPI', 'Card', 'Net Banking']
 
 export function PayRentModal({
   open,
@@ -39,10 +41,16 @@ export function PayRentModal({
   period,
   title = 'Pay rent',
   description = 'Settle your outstanding balance securely.',
+  methods = DEFAULT_METHODS,
   onConfirm,
 }: PayRentModalProps) {
-  const [method, setMethod] = useState<PaymentMethod>('UPI')
+  const [method, setMethod] = useState<PaymentMethod>(methods[0] ?? 'UPI')
   const [processing, setProcessing] = useState(false)
+
+  // Keep the selected method within the allowed set (methods can load async).
+  useEffect(() => {
+    if (!methods.includes(method)) setMethod(methods[0] ?? 'UPI')
+  }, [methods, method])
 
   async function handlePay() {
     setProcessing(true)
