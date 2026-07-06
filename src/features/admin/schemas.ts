@@ -108,6 +108,39 @@ export const offboardSchema = z.object({
 })
 export type OffboardInput = z.infer<typeof offboardSchema>
 
+export const collectionSchema = z.object({
+  title: z.string().trim().min(3, 'Title is required').max(120),
+  category: z.enum([
+    'festival',
+    'puja',
+    'party',
+    'purchase',
+    'maintenance',
+    'welfare',
+    'other',
+  ]),
+  description: z.string().trim().max(2000).optional(),
+  dueDate: z.string().optional(),
+  visibility: z.enum(['summary', 'full']),
+})
+export type CollectionInput = z.infer<typeof collectionSchema>
+
+/** Record a single contribution as paid. */
+export const recordEntrySchema = z.object({
+  paidAmount: z.coerce.number().min(0, 'Enter an amount').max(10000000),
+  method: z.enum(['UPI', 'Card', 'Net Banking', 'Cash']),
+  paidOn: z.string().optional(),
+  note: z.string().trim().max(300).optional(),
+})
+export type RecordEntryInput = z.infer<typeof recordEntrySchema>
+
+/** Add a guest (non-member) contributor to a collection. */
+export const guestParticipantSchema = z.object({
+  name: z.string().trim().min(2, 'Name is required').max(80),
+  expectedAmount: z.coerce.number().min(0).max(10000000).optional(),
+})
+export type GuestParticipantInput = z.infer<typeof guestParticipantSchema>
+
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Enter your current password'),

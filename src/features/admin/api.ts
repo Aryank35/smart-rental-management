@@ -5,6 +5,9 @@ import type {
   AdminDocument,
   AdminNotice,
   BillRow,
+  CollectionDetail,
+  CollectionRow,
+  ContributionRole,
   Organization,
   PaymentRow,
   PropertyDetail,
@@ -108,6 +111,52 @@ export const downloadAdminDocument = (id: string) =>
     `/admin/documents/${id}/download`
   )
 export const deleteDocument = (id: string) => api.delete<void>(`/admin/documents/${id}`)
+
+/* Collections (community/event contributions) */
+export interface ParticipantPayload {
+  userId?: string
+  name?: string
+  role: ContributionRole
+  expectedAmount?: number
+}
+export interface CollectionCreateInput {
+  title: string
+  category: string
+  description?: string
+  dueDate?: string
+  visibility: string
+  participants: ParticipantPayload[]
+}
+export interface CollectionUpdateInput {
+  title?: string
+  category?: string
+  description?: string
+  dueDate?: string | null
+  visibility?: string
+  status?: string
+}
+export interface RecordEntryPayload {
+  status?: 'pending' | 'paid'
+  paidAmount?: number
+  method?: string
+  paidOn?: string
+  note?: string
+  expectedAmount?: number
+}
+
+export const getCollections = () => api.get<CollectionRow[]>('/admin/collections')
+export const getCollection = (id: string) => api.get<CollectionDetail>(`/admin/collections/${id}`)
+export const createCollection = (input: CollectionCreateInput) =>
+  api.post<CollectionDetail>('/admin/collections', input)
+export const updateCollection = (id: string, input: CollectionUpdateInput) =>
+  api.patch<CollectionDetail>(`/admin/collections/${id}`, input)
+export const deleteCollection = (id: string) => api.delete<void>(`/admin/collections/${id}`)
+export const addCollectionEntry = (id: string, input: ParticipantPayload) =>
+  api.post<CollectionDetail>(`/admin/collections/${id}/entries`, input)
+export const updateCollectionEntry = (id: string, entryId: string, input: RecordEntryPayload) =>
+  api.patch<CollectionDetail>(`/admin/collections/${id}/entries/${entryId}`, input)
+export const deleteCollectionEntry = (id: string, entryId: string) =>
+  api.delete<void>(`/admin/collections/${id}/entries/${entryId}`)
 
 /* Staff */
 export const getStaff = () => api.get<Staff[]>('/admin/staff')

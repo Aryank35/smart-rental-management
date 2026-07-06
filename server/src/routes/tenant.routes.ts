@@ -2,6 +2,7 @@ import { Router } from 'express'
 import {
   createComplaint,
   downloadDocument,
+  getCollections,
   getComplaints,
   getDashboard,
   getDocuments,
@@ -33,3 +34,4 @@ tenantRouter.post('/notices/:id/read', asyncHandler(markNoticeRead))
 tenantRouter.get('/payments', asyncHandler(getPaymentHistory))
 tenantRouter.get('/documents', asyncHandler(getDocuments))
 tenantRouter.get('/documents/:id/download', asyncHandler(downloadDocument))
+tenantRouter.get('/collections', asyncHandler(getCollections))

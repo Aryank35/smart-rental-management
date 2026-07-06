@@ -119,6 +119,60 @@ export const createStaffSchema = z.object({
 
 export const updateStaffSchema = createStaffSchema.partial()
 
+/* ----------------------------- Collections ------------------------------ */
+
+const COLLECTION_CATEGORIES = [
+  'festival',
+  'puja',
+  'party',
+  'purchase',
+  'maintenance',
+  'welfare',
+  'other',
+] as const
+
+/** A participant chosen when creating/adding to a collection. */
+export const participantSchema = z
+  .object({
+    userId: z.string().min(1).optional(),
+    name: z.string().trim().max(80).optional(),
+    role: z.enum(['owner', 'tenant', 'guest']).default('tenant'),
+    expectedAmount: z.coerce.number().min(0).max(10000000).optional().default(0),
+  })
+  // The owner is resolved server-side (the authenticated admin), so it needs
+  // neither a userId nor a name; every other role needs one or the other.
+  .refine((p) => p.role === 'owner' || !!p.userId || !!p.name, {
+    message: 'A participant needs a member or a name.',
+  })
+
+export const createCollectionSchema = z.object({
+  title: z.string().trim().min(3, 'Title is required').max(120),
+  category: z.enum(COLLECTION_CATEGORIES).default('festival'),
+  description: z.string().trim().max(2000).optional().default(''),
+  dueDate: z.coerce.date().optional(),
+  visibility: z.enum(['summary', 'full']).default('summary'),
+  participants: z.array(participantSchema).min(1, 'Add at least one contributor').max(500),
+})
+
+export const updateCollectionSchema = z.object({
+  title: z.string().trim().min(3).max(120).optional(),
+  category: z.enum(COLLECTION_CATEGORIES).optional(),
+  description: z.string().trim().max(2000).optional(),
+  dueDate: z.coerce.date().nullable().optional(),
+  visibility: z.enum(['summary', 'full']).optional(),
+  status: z.enum(['open', 'closed', 'cancelled']).optional(),
+})
+
+/** Record (or revert) a single contribution entry. */
+export const recordEntrySchema = z.object({
+  status: z.enum(['pending', 'paid']).optional(),
+  paidAmount: z.coerce.number().min(0).max(10000000).optional(),
+  method: z.enum(['UPI', 'Card', 'Net Banking', 'Cash']).optional(),
+  paidOn: z.coerce.date().optional(),
+  note: z.string().trim().max(300).optional(),
+  expectedAmount: z.coerce.number().min(0).max(10000000).optional(),
+})
+
 /* ------------------------------ Complaints ------------------------------ */
 
 export const updateComplaintSchema = z.object({

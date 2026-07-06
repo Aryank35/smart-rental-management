@@ -270,3 +270,51 @@ export interface AdminDocument {
   tenantName: string | null
   createdAt: string
 }
+
+/* ----------------------------- Collections ------------------------------ */
+
+export type CollectionCategory =
+  | 'festival'
+  | 'puja'
+  | 'party'
+  | 'purchase'
+  | 'maintenance'
+  | 'welfare'
+  | 'other'
+export type CollectionStatus = 'open' | 'closed' | 'cancelled'
+export type CollectionVisibility = 'summary' | 'full'
+export type ContributionRole = 'owner' | 'tenant' | 'guest'
+export type ContributionStatus = 'pending' | 'paid'
+
+export interface ContributionEntry {
+  id: string
+  userId: string | null
+  name: string
+  role: ContributionRole
+  /** Amount requested; 0 means "any amount". */
+  expectedAmount: number
+  paidAmount: number
+  status: ContributionStatus
+  method: PaymentMethod | null
+  paidOn: string | null
+  note: string
+}
+
+export interface CollectionRow {
+  id: string
+  title: string
+  category: CollectionCategory
+  description: string
+  dueDate: string | null
+  status: CollectionStatus
+  visibility: CollectionVisibility
+  participantCount: number
+  paidCount: number
+  expectedTotal: number
+  collectedTotal: number
+  createdAt: string
+}
+
+export interface CollectionDetail extends CollectionRow {
+  entries: ContributionEntry[]
+}

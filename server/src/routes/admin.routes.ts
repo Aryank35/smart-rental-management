@@ -1,6 +1,8 @@
 import { Router } from 'express'
 import {
+  addCollectionEntry,
   createBill,
+  createCollection,
   createDocument,
   createNotice,
   createProperty,
@@ -8,6 +10,8 @@ import {
   createTenant,
   createUnit,
   deleteBill,
+  deleteCollection,
+  deleteCollectionEntry,
   deleteDocument,
   deleteNotice,
   deleteProperty,
@@ -15,11 +19,13 @@ import {
   deleteUnit,
   downloadDocument,
   generateRent,
+  getCollection,
   getDashboard,
   getProperty,
   getSettings,
   getTenant,
   listBills,
+  listCollections,
   listComplaints,
   listDocuments,
   listNotices,
@@ -32,6 +38,8 @@ import {
   offboardTenant,
   restoreTenant,
   tenantOptions,
+  updateCollection,
+  updateCollectionEntry,
   updateComplaint,
   updateNotice,
   updateProperty,
@@ -92,6 +100,16 @@ adminRouter.get('/notices', asyncHandler(listNotices))
 adminRouter.post('/notices', asyncHandler(createNotice))
 adminRouter.patch('/notices/:id', asyncHandler(updateNotice))
 adminRouter.delete('/notices/:id', asyncHandler(deleteNotice))
+
+// Collections (community/event contributions)
+adminRouter.get('/collections', asyncHandler(listCollections))
+adminRouter.post('/collections', asyncHandler(createCollection))
+adminRouter.get('/collections/:id', asyncHandler(getCollection))
+adminRouter.patch('/collections/:id', asyncHandler(updateCollection))
+adminRouter.delete('/collections/:id', asyncHandler(deleteCollection))
+adminRouter.post('/collections/:id/entries', asyncHandler(addCollectionEntry))
+adminRouter.patch('/collections/:id/entries/:entryId', asyncHandler(updateCollectionEntry))
+adminRouter.delete('/collections/:id/entries/:entryId', asyncHandler(deleteCollectionEntry))
 
 // Documents
 adminRouter.get('/documents', asyncHandler(listDocuments))

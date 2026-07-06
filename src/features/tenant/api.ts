@@ -6,6 +6,7 @@ import type {
   PaymentMethod,
   RentDetails,
   RentPayment,
+  TenantCollection,
   TenantDashboard,
   TenantDocument,
   TenantPayment,
@@ -84,4 +85,8 @@ export function downloadDocument(
   return api.get<{ fileName: string; mimeType: string; dataUrl: string }>(
     `/tenant/documents/${id}/download`
   )
+}
+
+export function getCollections(): Promise<TenantCollection[]> {
+  return api.get<TenantCollection[]>('/tenant/collections')
 }

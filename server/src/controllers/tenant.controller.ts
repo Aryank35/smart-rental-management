@@ -6,6 +6,7 @@ import { Complaint } from '../models/Complaint.js'
 import { Notice } from '../models/Notice.js'
 import { DocumentModel } from '../models/Document.js'
 import { Organization } from '../models/Organization.js'
+import { Collection } from '../models/Collection.js'
 import { User } from '../models/User.js'
 import { HttpError } from '../utils/http.js'
 
@@ -452,4 +453,80 @@ export async function downloadDocument(req: Request, res: Response) {
   }).select('+dataUrl')
   if (!doc) throw new HttpError(404, 'Document not found.')
   res.json({ fileName: doc.fileName, mimeType: doc.mimeType, dataUrl: doc.dataUrl })
+}
+
+/**
+ * Collections the tenant is a participant in. Always returns the tenant's own
+ * contribution + overall totals; the full contributor list is included only
+ * when the owner set the collection's visibility to "full".
+ */
+export async function getCollections(req: Request, res: Response) {
+  const userId = req.auth!.sub
+  const tenancy = await getTenancyOrThrow(userId)
+  const collections = await Collection.find({
+    org: tenancy.org,
+    'entries.user': userId,
+  }).sort({ createdAt: -1 })
+
+  type Entry = {
+    _id: { toString(): string }
+    user?: { toString(): string } | null
+    name: string
+    role: string
+    expectedAmount?: number
+    paidAmount?: number
+    status: string
+    method?: string | null
+    paidOn?: Date | null
+  }
+
+  res.json(
+    collections.map((c) => {
+      const entries = (c.entries ?? []) as unknown as Entry[]
+      const isMine = (e: Entry) => !!(e.user && e.user.toString() === userId)
+      const mine = entries.find(isMine)
+      const expectedTotal = entries.reduce((s, e) => s + (e.expectedAmount ?? 0), 0)
+      const collectedTotal = entries.reduce(
+        (s, e) => s + (e.status === 'paid' ? e.paidAmount ?? 0 : 0),
+        0
+      )
+
+      return {
+        id: c._id.toString(),
+        title: c.title,
+        category: c.category,
+        description: c.description ?? '',
+        dueDate: c.dueDate ? c.dueDate.toISOString() : null,
+        status: c.status,
+        visibility: c.visibility,
+        participantCount: entries.length,
+        paidCount: entries.filter((e) => e.status === 'paid').length,
+        expectedTotal,
+        collectedTotal,
+        myContribution: mine
+          ? {
+              expectedAmount: mine.expectedAmount ?? 0,
+              paidAmount: mine.paidAmount ?? 0,
+              status: mine.status,
+              method: mine.method ?? null,
+              paidOn: mine.paidOn ? mine.paidOn.toISOString() : null,
+            }
+          : null,
+        // Only exposed when the owner opts into a fully-transparent list.
+        entries:
+          c.visibility === 'full'
+            ? entries.map((e) => ({
+                id: e._id.toString(),
+                name: e.name,
+                role: e.role,
+                expectedAmount: e.expectedAmount ?? 0,
+                paidAmount: e.paidAmount ?? 0,
+                status: e.status,
+                paidOn: e.paidOn ? e.paidOn.toISOString() : null,
+                isMe: isMine(e),
+              }))
+            : null,
+      }
+    })
+  )
 }

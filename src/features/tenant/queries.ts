@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  getCollections,
   getComplaints,
   getDocuments,
   getNotices,
@@ -26,6 +27,7 @@ export const tenantKeys = {
   notices: () => [...tenantKeys.all, 'notices'] as const,
   payments: () => [...tenantKeys.all, 'payments'] as const,
   documents: () => [...tenantKeys.all, 'documents'] as const,
+  collections: () => [...tenantKeys.all, 'collections'] as const,
 }
 
 export function useTenantDashboard() {
@@ -77,6 +79,10 @@ export function usePaymentHistory() {
 
 export function useDocuments() {
   return useQuery({ queryKey: tenantKeys.documents(), queryFn: getDocuments })
+}
+
+export function useTenantCollections() {
+  return useQuery({ queryKey: tenantKeys.collections(), queryFn: getCollections })
 }
 
 export function useMarkNoticeRead() {

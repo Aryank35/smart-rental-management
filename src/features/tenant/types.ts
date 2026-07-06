@@ -199,3 +199,52 @@ export interface TenantDashboard {
   recentPayments: PaymentRecord[]
   recentNotices: Notice[]
 }
+
+/* ----------------------------- Collections ------------------------------ */
+
+export type CollectionCategory =
+  | 'festival'
+  | 'puja'
+  | 'party'
+  | 'purchase'
+  | 'maintenance'
+  | 'welfare'
+  | 'other'
+
+/** The tenant's own line in a collection. */
+export interface MyContribution {
+  expectedAmount: number
+  paidAmount: number
+  status: 'pending' | 'paid'
+  method: PaymentMethod | null
+  paidOn: string | null
+}
+
+/** A contributor row, shown only when the owner opts into a shared list. */
+export interface CollectionContributor {
+  id: string
+  name: string
+  role: 'owner' | 'tenant' | 'guest'
+  expectedAmount: number
+  paidAmount: number
+  status: 'pending' | 'paid'
+  paidOn: string | null
+  isMe: boolean
+}
+
+export interface TenantCollection {
+  id: string
+  title: string
+  category: CollectionCategory
+  description: string
+  dueDate: string | null
+  status: 'open' | 'closed' | 'cancelled'
+  visibility: 'summary' | 'full'
+  participantCount: number
+  paidCount: number
+  expectedTotal: number
+  collectedTotal: number
+  myContribution: MyContribution | null
+  /** Full contributor list, or null when visibility is "summary". */
+  entries: CollectionContributor[] | null
+}

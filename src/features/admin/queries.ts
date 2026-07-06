@@ -5,6 +5,8 @@ import {
   getAdminDocuments,
   getAdminNotices,
   getBills,
+  getCollection,
+  getCollections,
   getPayments,
   getProperties,
   getProperty,
@@ -31,6 +33,8 @@ export const adminKeys = {
   notices: () => [...adminKeys.all, 'notices'] as const,
   documents: () => [...adminKeys.all, 'documents'] as const,
   staff: () => [...adminKeys.all, 'staff'] as const,
+  collections: () => [...adminKeys.all, 'collections'] as const,
+  collection: (id: string) => [...adminKeys.all, 'collection', id] as const,
   settings: () => [...adminKeys.all, 'settings'] as const,
 }
 
@@ -72,5 +76,15 @@ export const useAdminDocuments = () =>
   useQuery({ queryKey: adminKeys.documents(), queryFn: getAdminDocuments })
 
 export const useStaff = () => useQuery({ queryKey: adminKeys.staff(), queryFn: getStaff })
+
+export const useCollections = () =>
+  useQuery({ queryKey: adminKeys.collections(), queryFn: getCollections })
+
+export const useCollection = (id: string | null) =>
+  useQuery({
+    queryKey: adminKeys.collection(id ?? ''),
+    queryFn: () => getCollection(id as string),
+    enabled: !!id,
+  })
 
 export const useSettings = () => useQuery({ queryKey: adminKeys.settings(), queryFn: getSettings })

@@ -10,10 +10,12 @@ import { Complaint } from '../models/Complaint.js'
 import { Notice } from '../models/Notice.js'
 import { DocumentModel } from '../models/Document.js'
 import { Staff } from '../models/Staff.js'
+import { Collection, type CollectionDoc } from '../models/Collection.js'
 import { User } from '../models/User.js'
 import { HttpError } from '../utils/http.js'
 import {
   createBillSchema,
+  createCollectionSchema,
   createDocumentSchema,
   createNoticeSchema,
   createPropertySchema,
@@ -22,6 +24,9 @@ import {
   createUnitSchema,
   markPaidSchema,
   offboardSchema,
+  participantSchema,
+  recordEntrySchema,
+  updateCollectionSchema,
   updateComplaintSchema,
   updateNoticeSchema,
   updatePropertySchema,
@@ -934,4 +939,226 @@ export async function tenantOptions(req: Request, res: Response) {
       monthlyRent: t.monthlyRent,
     }))
   )
+}
+
+/* ============================= Collections =========================== */
+
+/** Loosely-typed view of an embedded contribution subdocument. */
+type AnyEntry = {
+  _id: Types.ObjectId
+  user?: Types.ObjectId | null
+  name: string
+  role: string
+  expectedAmount?: number
+  paidAmount?: number
+  status: string
+  method?: string | null
+  paidOn?: Date | null
+  note?: string
+}
+
+function entryJson(e: AnyEntry) {
+  return {
+    id: e._id.toString(),
+    userId: e.user ? e.user.toString() : null,
+    name: e.name,
+    role: e.role,
+    expectedAmount: e.expectedAmount ?? 0,
+    paidAmount: e.paidAmount ?? 0,
+    status: e.status,
+    method: e.method ?? null,
+    paidOn: e.paidOn ? e.paidOn.toISOString() : null,
+    note: e.note ?? '',
+  }
+}
+
+/** Serialize a collection, with derived totals; entries only when requested. */
+function collectionJson(c: CollectionDoc, opts: { withEntries?: boolean } = {}) {
+  const entries = (c.entries ?? []) as unknown as AnyEntry[]
+  const expectedTotal = entries.reduce((s, e) => s + (e.expectedAmount ?? 0), 0)
+  const collectedTotal = entries.reduce(
+    (s, e) => s + (e.status === 'paid' ? e.paidAmount ?? 0 : 0),
+    0
+  )
+  const base = {
+    id: c._id.toString(),
+    title: c.title,
+    category: c.category,
+    description: c.description ?? '',
+    dueDate: c.dueDate ? c.dueDate.toISOString() : null,
+    status: c.status,
+    visibility: c.visibility,
+    participantCount: entries.length,
+    paidCount: entries.filter((e) => e.status === 'paid').length,
+    expectedTotal,
+    collectedTotal,
+    createdAt: (c as { createdAt?: Date }).createdAt?.toISOString() ?? new Date().toISOString(),
+  }
+  return opts.withEntries ? { ...base, entries: entries.map(entryJson) } : base
+}
+
+type ParticipantInput = {
+  userId?: string
+  name?: string
+  role: 'owner' | 'tenant' | 'guest'
+  expectedAmount?: number
+}
+
+/** Build a fresh (pending) contribution entry from a chosen participant. */
+function buildEntry(p: ParticipantInput, adminId: string, nameById: Map<string, string>) {
+  const base = {
+    expectedAmount: p.expectedAmount ?? 0,
+    paidAmount: 0,
+    status: 'pending' as const,
+    method: null as string | null,
+    paidOn: null as Date | null,
+    note: '',
+  }
+  if (p.role === 'owner') {
+    return {
+      ...base,
+      user: new Types.ObjectId(adminId),
+      name: nameById.get(adminId) ?? 'Owner',
+      role: 'owner' as const,
+    }
+  }
+  if (p.userId) {
+    const name = nameById.get(p.userId)
+    if (!name) throw new HttpError(400, 'A selected member is not part of your organization.')
+    return { ...base, user: new Types.ObjectId(p.userId), name, role: 'tenant' as const }
+  }
+  return { ...base, user: null, name: (p.name ?? '').trim() || 'Guest', role: 'guest' as const }
+}
+
+export async function listCollections(req: Request, res: Response) {
+  const org = orgId(req)
+  const collections = await Collection.find({ org }).sort({ createdAt: -1 })
+  res.json(collections.map((c) => collectionJson(c)))
+}
+
+export async function createCollection(req: Request, res: Response) {
+  const org = orgId(req)
+  const input = createCollectionSchema.parse(req.body)
+  const adminId = req.auth!.sub
+
+  const memberIds = input.participants
+    .filter((p) => p.role !== 'owner' && p.userId)
+    .map((p) => p.userId as string)
+  const ids = [...new Set([...memberIds, adminId])]
+  const users = await User.find({ _id: { $in: ids }, org })
+  const nameById = new Map(users.map((u) => [u._id.toString(), u.name]))
+
+  const entries = input.participants.map((p) => buildEntry(p, adminId, nameById))
+
+  const collection = await Collection.create({
+    org,
+    title: input.title,
+    category: input.category,
+    description: input.description,
+    dueDate: input.dueDate ?? null,
+    visibility: input.visibility,
+    status: 'open',
+    createdBy: adminId,
+    entries,
+  })
+  res.status(201).json(collectionJson(collection, { withEntries: true }))
+}
+
+export async function getCollection(req: Request, res: Response) {
+  const org = orgId(req)
+  const collection = await Collection.findOne({ _id: req.params.id, org })
+  if (!collection) throw new HttpError(404, 'Collection not found.')
+  res.json(collectionJson(collection, { withEntries: true }))
+}
+
+export async function updateCollection(req: Request, res: Response) {
+  const org = orgId(req)
+  const input = updateCollectionSchema.parse(req.body)
+  const collection = await Collection.findOne({ _id: req.params.id, org })
+  if (!collection) throw new HttpError(404, 'Collection not found.')
+
+  if (input.title !== undefined) collection.title = input.title
+  if (input.category !== undefined) collection.category = input.category
+  if (input.description !== undefined) collection.description = input.description
+  if (input.visibility !== undefined) collection.visibility = input.visibility
+  if (input.status !== undefined) collection.status = input.status
+  if (input.dueDate !== undefined) collection.dueDate = input.dueDate ?? null
+  await collection.save()
+  res.json(collectionJson(collection, { withEntries: true }))
+}
+
+export async function deleteCollection(req: Request, res: Response) {
+  const org = orgId(req)
+  const collection = await Collection.findOneAndDelete({ _id: req.params.id, org })
+  if (!collection) throw new HttpError(404, 'Collection not found.')
+  res.status(204).end()
+}
+
+export async function addCollectionEntry(req: Request, res: Response) {
+  const org = orgId(req)
+  const input = participantSchema.parse(req.body)
+  const adminId = req.auth!.sub
+  const collection = await Collection.findOne({ _id: req.params.id, org })
+  if (!collection) throw new HttpError(404, 'Collection not found.')
+
+  const nameById = new Map<string, string>()
+  if (input.role === 'owner') {
+    const admin = await User.findOne({ _id: adminId, org })
+    nameById.set(adminId, admin?.name ?? 'Owner')
+  } else if (input.userId) {
+    const member = await User.findOne({ _id: input.userId, org })
+    if (!member) throw new HttpError(400, 'That member is not part of your organization.')
+    nameById.set(input.userId, member.name)
+  }
+
+  const entry = buildEntry(input, adminId, nameById)
+  ;(collection.entries as unknown as Types.DocumentArray<AnyEntry>).push(entry as unknown as AnyEntry)
+  await collection.save()
+  res.status(201).json(collectionJson(collection, { withEntries: true }))
+}
+
+export async function updateCollectionEntry(req: Request, res: Response) {
+  const org = orgId(req)
+  const input = recordEntrySchema.parse(req.body)
+  const collection = await Collection.findOne({ _id: req.params.id, org })
+  if (!collection) throw new HttpError(404, 'Collection not found.')
+
+  const entry = (collection.entries as unknown as Types.DocumentArray<AnyEntry>).id(
+    req.params.entryId
+  )
+  if (!entry) throw new HttpError(404, 'Contribution entry not found.')
+
+  if (input.expectedAmount !== undefined) entry.expectedAmount = input.expectedAmount
+  if (input.note !== undefined) entry.note = input.note
+
+  if (input.status === 'paid') {
+    entry.status = 'paid'
+    entry.paidAmount = input.paidAmount ?? entry.expectedAmount ?? 0
+    entry.method = input.method ?? entry.method ?? 'Cash'
+    entry.paidOn = input.paidOn ?? entry.paidOn ?? new Date()
+  } else if (input.status === 'pending') {
+    entry.status = 'pending'
+    entry.paidAmount = 0
+    entry.method = null
+    entry.paidOn = null
+  } else {
+    if (input.paidAmount !== undefined) entry.paidAmount = input.paidAmount
+    if (input.method !== undefined) entry.method = input.method
+    if (input.paidOn !== undefined) entry.paidOn = input.paidOn
+  }
+  await collection.save()
+  res.json(collectionJson(collection, { withEntries: true }))
+}
+
+export async function deleteCollectionEntry(req: Request, res: Response) {
+  const org = orgId(req)
+  const collection = await Collection.findOne({ _id: req.params.id, org })
+  if (!collection) throw new HttpError(404, 'Collection not found.')
+
+  const arr = collection.entries as unknown as Types.DocumentArray<AnyEntry>
+  const entry = arr.id(req.params.entryId)
+  if (!entry) throw new HttpError(404, 'Contribution entry not found.')
+  arr.pull(req.params.entryId)
+  await collection.save()
+  res.status(204).end()
 }

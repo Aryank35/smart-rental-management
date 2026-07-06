@@ -11,6 +11,7 @@ import { Bill } from './models/Bill.js'
 import { Complaint } from './models/Complaint.js'
 import { Notice } from './models/Notice.js'
 import { Staff } from './models/Staff.js'
+import { Collection } from './models/Collection.js'
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -78,6 +79,7 @@ export async function seedDatabase() {
     Complaint.deleteMany({}),
     Notice.deleteMany({}),
     Staff.deleteMany({}),
+    Collection.deleteMany({}),
   ])
 
   const passwordHash = await bcrypt.hash('TenantFlow@2026', 10)
@@ -244,7 +246,7 @@ export async function seedDatabase() {
   ])
 
   // ---- Second tenant (lighter data) ----
-  await createTenant({
+  const { user: priya } = await createTenant({
     name: 'Priya Nair',
     email: 'priya@tenantflow.app',
     phone: '9876511111',
@@ -252,7 +254,7 @@ export async function seedDatabase() {
     propertyName: greenwood.name,
     monthlyRent: 16000,
   })
-  await createTenant({
+  const { user: rahul } = await createTenant({
     name: 'Rahul Verma',
     email: 'rahul@tenantflow.app',
     phone: '9876522222',
@@ -312,6 +314,71 @@ export async function seedDatabase() {
       availabilityDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
       availableFrom: '20:00', availableTo: '08:00', status: 'active',
       notes: 'Night shift security guard.',
+    },
+  ])
+
+  // ---- Collections (community/event contributions) ----
+  await Collection.insertMany([
+    {
+      org: org._id,
+      title: 'Diwali Celebration 2026',
+      category: 'festival',
+      description:
+        'Lights, sweets, and a get-together on the terrace. A flat ₹500 per home; the owner chips in for decorations.',
+      dueDate: new Date(now.getTime() + 20 * 86400000),
+      status: 'open',
+      visibility: 'full',
+      createdBy: admin._id,
+      entries: [
+        {
+          user: admin._id, name: 'Meera Iyer', role: 'owner', expectedAmount: 2000,
+          paidAmount: 2000, status: 'paid', method: 'UPI',
+          paidOn: new Date(now.getTime() - 2 * 86400000), note: 'Decorations + lighting',
+        },
+        {
+          user: aarav._id, name: 'Aarav Sharma', role: 'tenant', expectedAmount: 500,
+          paidAmount: 500, status: 'paid', method: 'Cash',
+          paidOn: new Date(now.getTime() - 1 * 86400000), note: '',
+        },
+        {
+          user: priya._id, name: 'Priya Nair', role: 'tenant', expectedAmount: 500,
+          paidAmount: 0, status: 'pending', method: null, paidOn: null, note: '',
+        },
+        {
+          user: rahul._id, name: 'Rahul Verma', role: 'tenant', expectedAmount: 500,
+          paidAmount: 0, status: 'pending', method: null, paidOn: null, note: '',
+        },
+      ],
+    },
+    {
+      org: org._id,
+      title: 'New Water Purifier for the lobby',
+      category: 'purchase',
+      description: 'Shared RO water purifier for the ground-floor lobby. Contribute what you can.',
+      dueDate: new Date(now.getTime() + 12 * 86400000),
+      status: 'open',
+      visibility: 'summary',
+      createdBy: admin._id,
+      entries: [
+        {
+          user: admin._id, name: 'Meera Iyer', role: 'owner', expectedAmount: 3000,
+          paidAmount: 3000, status: 'paid', method: 'Net Banking',
+          paidOn: new Date(now.getTime() - 3 * 86400000), note: 'Owner share',
+        },
+        {
+          user: aarav._id, name: 'Aarav Sharma', role: 'tenant', expectedAmount: 1000,
+          paidAmount: 0, status: 'pending', method: null, paidOn: null, note: '',
+        },
+        {
+          user: priya._id, name: 'Priya Nair', role: 'tenant', expectedAmount: 800,
+          paidAmount: 800, status: 'paid', method: 'UPI',
+          paidOn: new Date(now.getTime() - 1 * 86400000), note: '',
+        },
+        {
+          user: rahul._id, name: 'Rahul Verma', role: 'tenant', expectedAmount: 0,
+          paidAmount: 0, status: 'pending', method: null, paidOn: null, note: 'Any amount welcome',
+        },
+      ],
     },
   ])
 

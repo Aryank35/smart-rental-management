@@ -15,6 +15,7 @@ import { ComplaintsPage } from '@/pages/tenant/complaints'
 import { TenantNoticesPage } from '@/pages/tenant/notices'
 import { TenantDocumentsPage } from '@/pages/tenant/documents'
 import { TenantPaymentsPage } from '@/pages/tenant/payments'
+import { TenantCollectionsPage } from '@/pages/tenant/collections'
 import { TenantSettingsPage } from '@/pages/tenant/settings'
 import { AdminDashboardPage } from '@/pages/admin/dashboard'
 import { AdminPropertiesPage } from '@/pages/admin/properties'
@@ -25,6 +26,8 @@ import { AdminPaymentsPage } from '@/pages/admin/payments'
 import { AdminComplaintsPage } from '@/pages/admin/complaints'
 import { AdminNoticesPage } from '@/pages/admin/notices'
 import { AdminStaffPage } from '@/pages/admin/staff'
+import { AdminCollectionsPage } from '@/pages/admin/collections'
+import { AdminCollectionDetailPage } from '@/pages/admin/collection-detail'
 import { AdminDocumentsPage } from '@/pages/admin/documents'
 import { AdminSettingsPage } from '@/pages/admin/settings'
 
@@ -75,6 +78,7 @@ export const router = createBrowserRouter([
           { path: '/app/bills', element: <BillsPage /> },
           { path: '/app/complaints', element: <ComplaintsPage /> },
           { path: '/app/notices', element: <TenantNoticesPage /> },
+          { path: '/app/collections', element: <TenantCollectionsPage /> },
           { path: '/app/documents', element: <TenantDocumentsPage /> },
           { path: '/app/payments', element: <TenantPaymentsPage /> },
           { path: '/app/settings', element: <TenantSettingsPage /> },
@@ -98,6 +102,8 @@ export const router = createBrowserRouter([
           { path: '/admin/payments', element: <AdminPaymentsPage /> },
           { path: '/admin/complaints', element: <AdminComplaintsPage /> },
           { path: '/admin/notices', element: <AdminNoticesPage /> },
+          { path: '/admin/collections', element: <AdminCollectionsPage /> },
+          { path: '/admin/collections/:id', element: <AdminCollectionDetailPage /> },
           { path: '/admin/staff', element: <AdminStaffPage /> },
           { path: '/admin/documents', element: <AdminDocumentsPage /> },
           { path: '/admin/settings', element: <AdminSettingsPage /> },

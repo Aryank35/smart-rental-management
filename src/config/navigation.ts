@@ -4,6 +4,7 @@ import {
   Contact,
   CreditCard,
   FileText,
+  HandCoins,
   LayoutDashboard,
   MessageSquareWarning,
   Receipt,
@@ -49,6 +50,7 @@ export const tenantNav: NavSection[] = [
     title: 'More',
     items: [
       { label: 'Notices', to: '/app/notices', icon: Bell },
+      { label: 'Collections', to: '/app/collections', icon: HandCoins },
       { label: 'Documents', to: '/app/documents', icon: FileText, feature: 'DOCUMENTS' },
       { label: 'Payments', to: '/app/payments', icon: Receipt },
       { label: 'Settings', to: '/app/settings', icon: Settings },
@@ -77,6 +79,7 @@ export const adminNav: NavSection[] = [
         feature: 'COMPLAINT_MANAGEMENT',
       },
       { label: 'Notices', to: '/admin/notices', icon: Bell },
+      { label: 'Collections', to: '/admin/collections', icon: HandCoins },
       { label: 'Staff', to: '/admin/staff', icon: Contact },
       { label: 'Documents', to: '/admin/documents', icon: FileText, feature: 'DOCUMENTS' },
       { label: 'Settings', to: '/admin/settings', icon: Settings },

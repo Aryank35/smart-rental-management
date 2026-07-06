@@ -1,5 +1,5 @@
 import type { BadgeProps } from '@/components/ui/badge'
-import type { UnitStatus } from './types'
+import type { CollectionCategory, CollectionStatus, UnitStatus } from './types'
 
 export function unitStatusBadge(status: UnitStatus): {
   variant: BadgeProps['variant']
@@ -50,6 +50,30 @@ export const professionLabels: Record<string, string> = {
 }
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
+
+export const collectionCategoryLabels: Record<CollectionCategory, string> = {
+  festival: 'Festival',
+  puja: 'Puja',
+  party: 'Party',
+  purchase: 'Purchase',
+  maintenance: 'Maintenance',
+  welfare: 'Welfare',
+  other: 'Other',
+}
+
+export function collectionStatusBadge(status: CollectionStatus): {
+  variant: BadgeProps['variant']
+  label: string
+} {
+  switch (status) {
+    case 'open':
+      return { variant: 'success', label: 'Open' }
+    case 'closed':
+      return { variant: 'secondary', label: 'Closed' }
+    case 'cancelled':
+      return { variant: 'destructive', label: 'Cancelled' }
+  }
+}
 
 export const furnishingLabels: Record<string, string> = {
   unfurnished: 'Unfurnished',
