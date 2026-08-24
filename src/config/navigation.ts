@@ -66,6 +66,7 @@ export const adminNav: NavSection[] = [
       { label: 'Properties', to: '/admin/properties', icon: Building2, mobile: true },
       { label: 'Tenants', to: '/admin/tenants', icon: Users, mobile: true },
       { label: 'Billing', to: '/admin/billing', icon: CreditCard, mobile: true },
+      { label: 'Utilities', to: '/admin/utilities', icon: Zap },
     ],
   },
   {

@@ -4,6 +4,7 @@ import { env } from './config/env.js'
 import { authRouter } from './routes/auth.routes.js'
 import { tenantRouter } from './routes/tenant.routes.js'
 import { adminRouter } from './routes/admin.routes.js'
+import { notificationRouter } from './routes/notification.routes.js'
 import { errorHandler, notFound } from './middleware/error.js'
 
 export function createApp() {
@@ -29,6 +30,7 @@ export function createApp() {
   app.use('/api/auth', authRouter)
   app.use('/api/tenant', tenantRouter)
   app.use('/api/admin', adminRouter)
+  app.use('/api/notifications', notificationRouter)
 
   app.use(notFound)
   app.use(errorHandler)

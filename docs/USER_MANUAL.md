@@ -51,8 +51,24 @@ Menu → **Rent**.
 
 Menu → **Bills**.
 
-- See your **electricity** and **water** bills, what's unpaid, and what's overdue.
+- See your **electricity**, **water** and **common** charges, what's unpaid, and what's
+  overdue.
+- Your latest bill is shown with each charge broken out. **Billing history** lists every
+  month you have been billed.
+- Click **View** on any bill to see exactly how it was worked out — previous reading,
+  current reading, units consumed, the rate applied, and how water and common charges were
+  calculated.
+- Every bill also shows **this building, this month**: the units the main meter recorded,
+  the amount the provider charged for them, the rate that produces, how many units were
+  metered to tenants, and how many went to common areas and line loss. Where a building has
+  more than one supply connection, each one is listed separately.
+- **Print / Save as PDF** prints just the bill, without the app around it.
 - Click **Pay** to settle unpaid utility bills. Paid bills show a receipt.
+
+---
+
+> If a payment was recorded against your account in error, your manager can reverse it —
+> the bill will show as due again and you will get a notification.
 
 ---
 
@@ -93,6 +109,25 @@ Menu (More) → **Documents** — files your landlord shares with you (e.g. your
 agreement, receipts).
 
 - Click **Download** on any document to save it to your device.
+- Click **Upload document** to add one of your own — for example the **Aadhaar** you were
+  not asked for when your account was created. Only you and your property manager can see
+  it.
+
+---
+
+## 8b. Notifications
+
+The **bell** in the top bar keeps you up to date:
+
+- bills that are **due** or **overdue**,
+- utility bills issued for your room,
+- payments recorded against your account, with the receipt number,
+- new notices from your property manager,
+- updates to complaints you raised,
+- documents shared with you.
+
+Click one to go straight to it — it is marked read as you open it, and **Mark all read**
+clears the badge.
 
 ---
 

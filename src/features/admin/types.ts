@@ -2,7 +2,7 @@ import type { PaymentMethod, PaymentStatus } from '@/features/tenant/types'
 
 export type PropertyType = 'apartment' | 'independent-house' | 'pg' | 'commercial'
 export type UnitStatus = 'vacant' | 'occupied' | 'maintenance'
-export type BillType = 'rent' | 'electricity' | 'water' | 'penalty'
+export type BillType = 'rent' | 'electricity' | 'water' | 'common' | 'penalty'
 export type NoticeCategory = 'maintenance' | 'rent' | 'community' | 'emergency'
 export type ComplaintStatus = 'open' | 'in-progress' | 'resolved' | 'closed'
 export type ComplaintPriority = 'low' | 'medium' | 'high' | 'urgent'
@@ -136,6 +136,17 @@ export interface TenantDetail {
   offboardedAt: string | null
   furnished: Furnishing
   amenities: string[]
+  /** Electricity sub-meter on their unit, if one is fitted. */
+  meter: {
+    id: string
+    label: string
+    initialReading: number
+    lastReading: number | null
+    nextPreviousReading: number
+  } | null
+  /** Aadhaar / ID proofs on file. Empty is a valid state. */
+  identityDocuments: { id: string; title: string; fileName: string; uploadedAt: string }[]
+  utilityBills: { id: string; period: string; periodLabel: string; total: number; billNo: string }[]
   deposit: {
     amount: number
     settled: boolean
@@ -182,6 +193,15 @@ export interface VacantUnit {
   depositAmount: number
 }
 
+/** The latest payment correction on a bill. */
+export interface BillAudit {
+  action: string
+  at: string | null
+  byName: string
+  reason: string
+  details: string
+}
+
 export interface BillRow {
   id: string
   tenantId: string
@@ -194,6 +214,9 @@ export interface BillRow {
   method: PaymentMethod | null
   status: PaymentStatus
   receiptNo: string
+  /** 'utility' rows belong to a finalized billing run and are read-only here. */
+  source?: 'manual' | 'utility'
+  lastAudit?: BillAudit | null
 }
 
 export interface PaymentRow {
@@ -205,6 +228,7 @@ export interface PaymentRow {
   method: PaymentMethod
   paidOn: string
   receiptNo: string
+  lastAudit?: BillAudit | null
 }
 
 export interface AdminComplaint {

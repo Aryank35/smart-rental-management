@@ -9,10 +9,13 @@ import { Bill, effectiveStatus } from '../models/Bill.js'
 import { Complaint } from '../models/Complaint.js'
 import { Notice } from '../models/Notice.js'
 import { DocumentModel } from '../models/Document.js'
+import { Meter } from '../models/Meter.js'
+import { UtilityBill } from '../models/UtilityBill.js'
 import { Staff } from '../models/Staff.js'
 import { Collection, type CollectionDoc } from '../models/Collection.js'
 import { User } from '../models/User.js'
 import { HttpError } from '../utils/http.js'
+import { compareNatural } from '../utils/sort.js'
 import {
   createBillSchema,
   createCollectionSchema,
@@ -23,6 +26,7 @@ import {
   createTenantSchema,
   createUnitSchema,
   markPaidSchema,
+  markUnpaidSchema,
   offboardSchema,
   participantSchema,
   recordEntrySchema,
@@ -48,6 +52,25 @@ function orgId(req: Request): Types.ObjectId {
   const org = req.auth?.org
   if (!org) throw new HttpError(401, 'No organization on this session. Please sign in again.')
   return new Types.ObjectId(org)
+}
+
+/** Name of the acting admin, for audit entries. */
+async function actorName(req: Request) {
+  const user = await User.findById(req.auth!.sub).select('name')
+  return user?.name ?? ''
+}
+
+/** The most recent payment correction on a bill, for display. */
+function lastAuditOf(bill: { audit?: { action: string; at?: Date | null; byName?: string; reason?: string; details?: string }[] }) {
+  const entry = bill.audit?.[bill.audit.length - 1]
+  if (!entry) return null
+  return {
+    action: entry.action,
+    at: entry.at ? new Date(entry.at).toISOString() : null,
+    byName: entry.byName ?? '',
+    reason: entry.reason ?? '',
+    details: entry.details ?? '',
+  }
 }
 
 const rand = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min
@@ -138,7 +161,8 @@ export async function getDashboard(req: Request, res: Response) {
 export async function listProperties(req: Request, res: Response) {
   const org = orgId(req)
   const [properties, units] = await Promise.all([
-    Property.find({ org }).sort({ createdAt: -1 }),
+    // Ordered by the numbering in the name — "Block 2" before "Block 10".
+    Property.find({ org }).then((rows) => rows.sort((a, b) => compareNatural(a.name, b.name))),
     Unit.find({ org }),
   ])
 
@@ -176,7 +200,10 @@ export async function getProperty(req: Request, res: Response) {
   const property = await Property.findOne({ _id: req.params.id, org })
   if (!property) throw new HttpError(404, 'Property not found.')
 
-  const units = await Unit.find({ property: property._id, org }).sort({ label: 1 })
+  // Mongo sorts labels as text, so "10" lands before "2". Reorder by number.
+  const units = (await Unit.find({ property: property._id, org })).sort((a, b) =>
+    compareNatural(a.label, b.label)
+  )
   const tenancies = await Tenancy.find({ property: property._id, org })
   const tenantByUnit = new Map(
     tenancies.filter((t) => t.unit).map((t) => [t.unit!.toString(), t])
@@ -387,6 +414,52 @@ export async function createTenant(req: Request, res: Response) {
   unit.currentTenancy = tenancy._id
   await unit.save()
 
+  // A sub-meter's initial reading is the baseline for the first bill — it is
+  // never charged as consumption.
+  if (input.subMeterLabel?.trim()) {
+    const existing = await Meter.findOne({
+      org,
+      unit: unit._id,
+      kind: 'electricity',
+      scope: 'sub',
+      status: 'active',
+    })
+    if (existing) {
+      existing.label = input.subMeterLabel.trim()
+      if (input.initialReading !== undefined && existing.lastReading == null) {
+        existing.initialReading = input.initialReading
+      }
+      await existing.save()
+    } else {
+      await Meter.create({
+        org,
+        property: unit.property,
+        kind: 'electricity',
+        scope: 'sub',
+        label: input.subMeterLabel.trim(),
+        unit: unit._id,
+        initialReading: input.initialReading ?? 0,
+        initialReadingDate: movedInAt,
+      })
+    }
+  }
+
+  // Aadhaar is optional: a tenant without one is still a valid tenant.
+  if (input.aadhaar) {
+    await DocumentModel.create({
+      org,
+      title: `Aadhaar — ${input.name}`,
+      category: 'id-proof',
+      fileName: input.aadhaar.fileName,
+      mimeType: input.aadhaar.mimeType,
+      dataUrl: input.aadhaar.dataUrl,
+      sizeBytes: input.aadhaar.sizeBytes,
+      audience: 'tenant',
+      tenant: user._id,
+      uploadedBy: req.auth!.sub,
+    })
+  }
+
   if (input.generateFirstRent) {
     const now = new Date()
     await Bill.create({
@@ -409,10 +482,17 @@ export async function getTenant(req: Request, res: Response) {
   const tenancy = await Tenancy.findOne({ _id: req.params.id, org })
   if (!tenancy) throw new HttpError(404, 'Tenant not found.')
 
-  const [user, bills, complaints] = await Promise.all([
+  const [user, bills, complaints, meter, idDocs, utilityBills] = await Promise.all([
     User.findById(tenancy.user),
     Bill.find({ user: tenancy.user, org }).sort({ dueDate: -1 }),
     Complaint.find({ user: tenancy.user, org }).sort({ raisedAt: -1 }),
+    tenancy.unit
+      ? Meter.findOne({ org, unit: tenancy.unit, kind: 'electricity', scope: 'sub', status: 'active' })
+      : null,
+    DocumentModel.find({ org, audience: 'tenant', tenant: tenancy.user, category: 'id-proof' })
+      .select('title fileName createdAt')
+      .sort({ createdAt: -1 }),
+    UtilityBill.find({ tenancy: tenancy._id }).sort({ period: -1 }).limit(12),
   ])
 
   res.json({
@@ -444,6 +524,30 @@ export async function getTenant(req: Request, res: Response) {
       deductionNote: tenancy.depositDeductionNote ?? '',
       refunded: tenancy.depositRefunded ?? null,
     },
+    /** Electricity sub-meter fitted to their unit, with the carried-forward baseline. */
+    meter: meter
+      ? {
+          id: meter._id.toString(),
+          label: meter.label,
+          initialReading: meter.initialReading ?? 0,
+          lastReading: meter.lastReading ?? null,
+          nextPreviousReading: meter.lastReading ?? meter.initialReading ?? 0,
+        }
+      : null,
+    /** Aadhaar / ID proof status — informational only, never a blocker. */
+    identityDocuments: idDocs.map((d) => ({
+      id: d._id.toString(),
+      title: d.title,
+      fileName: d.fileName,
+      uploadedAt: d.createdAt.toISOString(),
+    })),
+    utilityBills: utilityBills.map((u) => ({
+      id: u._id.toString(),
+      period: u.period,
+      periodLabel: u.periodLabel,
+      total: u.total,
+      billNo: u.billNo,
+    })),
     bills: bills.map((b) => ({
       id: b._id.toString(),
       type: b.type,
@@ -645,6 +749,8 @@ export async function listBills(req: Request, res: Response) {
       method: b.method ?? null,
       status: effectiveStatus(b),
       receiptNo: b.receiptNo,
+      source: b.source ?? 'manual',
+      lastAudit: lastAuditOf(b),
     }))
   )
 }
@@ -702,11 +808,56 @@ export async function markBillPaid(req: Request, res: Response) {
   const bill = await Bill.findOne({ _id: req.params.id, org })
   if (!bill) throw new HttpError(404, 'Bill not found.')
 
+  const wasPaid = !!bill.paidOn
   bill.status = 'paid'
   bill.paidOn = input.paidOn ?? new Date()
   bill.method = input.method
+  bill.audit.push({
+    action: 'marked-paid',
+    at: new Date(),
+    by: new Types.ObjectId(req.auth!.sub),
+    byName: await actorName(req),
+    reason: '',
+    details: `${wasPaid ? 'Payment corrected' : 'Recorded'} — ${input.method} on ${
+      bill.paidOn.toISOString().slice(0, 10)
+    }`,
+  })
   await bill.save()
   res.json({ id: bill._id.toString() })
+}
+
+/**
+ * Reverse a payment recorded by mistake. The bill goes back to pending and the
+ * reason is kept on the bill's audit trail — a reversal without an explanation
+ * is exactly what makes a ledger untrustworthy.
+ */
+export async function markBillUnpaid(req: Request, res: Response) {
+  const org = orgId(req)
+  const { reason } = markUnpaidSchema.parse(req.body)
+  const bill = await Bill.findOne({ _id: req.params.id, org })
+  if (!bill) throw new HttpError(404, 'Bill not found.')
+  if (!bill.paidOn && bill.status !== 'paid') {
+    throw new HttpError(409, 'This bill is not marked paid.')
+  }
+
+  const was = `${bill.method ?? 'payment'}${
+    bill.paidOn ? ` on ${bill.paidOn.toISOString().slice(0, 10)}` : ''
+  }`
+  bill.paidOn = null
+  bill.method = null
+  // effectiveStatus() re-derives 'overdue' from the due date on read.
+  bill.status = 'pending'
+  bill.audit.push({
+    action: 'marked-unpaid',
+    at: new Date(),
+    by: new Types.ObjectId(req.auth!.sub),
+    byName: await actorName(req),
+    reason,
+    details: `Reversed ${was}`,
+  })
+  await bill.save()
+
+  res.json({ id: bill._id.toString(), status: effectiveStatus(bill) })
 }
 
 /** Correct a mistaken bill. Paid bills are locked — delete and re-issue instead. */
@@ -717,6 +868,12 @@ export async function updateBill(req: Request, res: Response) {
   if (!bill) throw new HttpError(404, 'Bill not found.')
   if (bill.paidOn || bill.status === 'paid') {
     throw new HttpError(409, 'A paid bill cannot be edited.')
+  }
+  if (bill.source === 'utility') {
+    throw new HttpError(
+      409,
+      'This charge came from a finalized utility bill. Reopen that billing run to change it.'
+    )
   }
 
   if (input.tenantId && input.tenantId !== bill.user.toString()) {
@@ -734,8 +891,15 @@ export async function updateBill(req: Request, res: Response) {
 
 export async function deleteBill(req: Request, res: Response) {
   const org = orgId(req)
-  const bill = await Bill.findOneAndDelete({ _id: req.params.id, org })
+  const bill = await Bill.findOne({ _id: req.params.id, org })
   if (!bill) throw new HttpError(404, 'Bill not found.')
+  if (bill.source === 'utility') {
+    throw new HttpError(
+      409,
+      'This charge came from a finalized utility bill. Reopen that billing run to withdraw it.'
+    )
+  }
+  await bill.deleteOne()
   res.status(204).end()
 }
 
@@ -760,6 +924,7 @@ export async function listPayments(req: Request, res: Response) {
       method: b.method ?? 'Cash',
       paidOn: b.paidOn!.toISOString(),
       receiptNo: b.receiptNo,
+      lastAudit: lastAuditOf(b),
     }))
   )
 }
@@ -1024,7 +1189,9 @@ export async function deleteStaff(req: Request, res: Response) {
 /** Vacant units across the org, for the create-tenant picker. */
 export async function listVacantUnits(req: Request, res: Response) {
   const org = orgId(req)
-  const units = await Unit.find({ org, status: 'vacant' }).sort({ label: 1 })
+  const units = (await Unit.find({ org, status: 'vacant' })).sort((a, b) =>
+    compareNatural(a.label, b.label)
+  )
   const propIds = [...new Set(units.map((u) => u.property.toString()))]
   const properties = await Property.find({ _id: { $in: propIds } })
   const nameById = new Map(properties.map((p) => [p._id.toString(), p.name]))

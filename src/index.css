@@ -125,3 +125,116 @@
     border-radius: 9999px;
   }
 }
+
+/**
+ * Print.
+ *
+ * The printable document is portalled to `document.body` (see bill-modal), so
+ * it is a direct child of body with no dialog wrapper above it. That matters:
+ * the modal is `position: fixed` with a transform and `overflow-y: auto`, and
+ * an ancestor like that clips and mispositions printed content — long bills
+ * used to lose everything past the first page.
+ *
+ * On screen the copy is parked off-canvas; printing hides every other child of
+ * body and lets it flow normally.
+ */
+#print-root {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  width: 190mm;
+  /* Zero-height on screen so the off-canvas copy cannot affect page scroll. */
+  height: 0;
+  overflow: hidden;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  /*
+   * Everything except the document itself is dropped, not just hidden —
+   * `visibility: hidden` leaves empty boxes behind and yields blank pages.
+   *
+   * Scoped with `:has()` so this only applies while a printable document is
+   * mounted. Printing any other page (Ctrl+P with no bill open) must still
+   * print that page, and browsers without `:has()` simply fall back to it.
+   */
+  body:has(#print-root) > *:not(#print-root) {
+    display: none !important;
+  }
+
+  #print-root {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+
+    /* Paper is white whatever theme the screen is in, so pin the light palette
+       rather than overriding every colour by hand. */
+    --background: 0 0% 100%;
+    --foreground: 0 0% 0%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 35%;
+    --border: 0 0% 75%;
+    --primary: 0 0% 0%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 0%;
+    --accent: 0 0% 96%;
+    --accent-foreground: 0 0% 0%;
+    --success: 142 60% 30%;
+    --destructive: 0 65% 40%;
+    color: #000;
+    font-size: 11pt;
+  }
+
+  /* Keep light backgrounds that carry meaning (table headers, callouts). */
+  #print-root * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-break-inside-avoid {
+    break-inside: avoid;
+  }
+
+  #print-root table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  /* Repeat table headings when a table runs onto a second page. */
+  #print-root thead {
+    display: table-header-group;
+  }
+
+  #print-root tr,
+  #print-root img {
+    break-inside: avoid;
+  }
+}

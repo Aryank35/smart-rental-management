@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Droplets, ReceiptText, TriangleAlert, Zap } from 'lucide-react'
+import { Building2, Droplets, ReceiptText, TriangleAlert, Zap } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,7 @@ import { paymentStatusBadge } from '@/features/tenant/utils'
 import type { UtilityBill, UtilityBillType } from '@/features/tenant/types'
 import { cn, formatCurrency, formatDate, relativeDueLabel } from '@/lib/utils'
 import { PayRentModal } from './components/pay-rent-modal'
+import { UtilityBillHistory } from './components/utility-bill-history'
 
 const billTypeMeta: Record<UtilityBillType, { label: string; icon: typeof Zap; tone: string }> = {
   electricity: {
@@ -32,6 +33,11 @@ const billTypeMeta: Record<UtilityBillType, { label: string; icon: typeof Zap; t
     label: 'Water',
     icon: Droplets,
     tone: 'bg-info/10 text-info',
+  },
+  common: {
+    label: 'Common charges',
+    icon: Building2,
+    tone: 'bg-primary/10 text-primary',
   },
 }
 
@@ -59,7 +65,7 @@ export function BillsPage() {
   return (
     <PageContainer
       title="Utility Bills"
-      description="Track electricity and water charges for your room."
+      description="Electricity, water and common charges for your room — with the full calculation."
       actions={
         bills.data && bills.data.summary.unpaidTotal > 0 ? (
           <Button onClick={() => setPayOpen(true)} disabled={!canPay}>
@@ -116,6 +122,7 @@ export function BillsPage() {
           </div>
 
           <CurrentBills bills={unpaidBills} />
+          <UtilityBillHistory />
           <UtilityBillsTable bills={bills.data.bills} />
         </div>
       )}

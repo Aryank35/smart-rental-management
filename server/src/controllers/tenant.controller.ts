@@ -9,6 +9,7 @@ import { Organization } from '../models/Organization.js'
 import { Collection } from '../models/Collection.js'
 import { User } from '../models/User.js'
 import { HttpError } from '../utils/http.js'
+import { tenantDocumentSchema } from '../validation/utility.js'
 
 const TYPE_LABEL: Record<string, string> = {
   rent: 'Rent',
@@ -197,7 +198,7 @@ export async function getUtilityBills(req: Request, res: Response) {
 
   const bills = await Bill.find({
     user: userId,
-    type: { $in: ['electricity', 'water'] },
+    type: { $in: ['electricity', 'water', 'common'] },
   }).sort({ dueDate: -1 })
 
   const billRows = bills.map((b) => ({
@@ -441,6 +442,32 @@ export async function getDocuments(req: Request, res: Response) {
       createdAt: d.createdAt.toISOString(),
     }))
   )
+}
+
+/**
+ * The tenant uploads their own document — an Aadhaar they were not asked for at
+ * registration, for example. It is stored against their tenancy only; nothing
+ * here is publicly reachable.
+ */
+export async function uploadOwnDocument(req: Request, res: Response) {
+  const userId = req.auth!.sub
+  const tenancy = await getTenancyOrThrow(userId)
+  const input = tenantDocumentSchema.parse(req.body)
+
+  const doc = await DocumentModel.create({
+    org: tenancy.org,
+    title: input.title,
+    category: input.category,
+    fileName: input.fileName,
+    mimeType: input.mimeType,
+    dataUrl: input.dataUrl,
+    sizeBytes: input.sizeBytes,
+    audience: 'tenant',
+    tenant: userId,
+    uploadedBy: userId,
+  })
+
+  res.status(201).json({ id: doc._id.toString() })
 }
 
 export async function downloadDocument(req: Request, res: Response) {

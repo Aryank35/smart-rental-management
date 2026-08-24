@@ -61,6 +61,19 @@ export const createTenantSchema = z.object({
   occupation: z.string().trim().max(80).optional(),
   /** Generate the first (current-month) rent bill on creation. */
   generateFirstRent: z.boolean().default(true),
+  /** Electricity sub-meter fitted to the tenant's unit, if any. */
+  subMeterLabel: z.string().trim().max(40).optional(),
+  /** Baseline reading. It is a starting point, never billed as consumption. */
+  initialReading: z.coerce.number().min(0).max(100000000).optional(),
+  /** Aadhaar / ID proof. Optional — never blocks registration. */
+  aadhaar: z
+    .object({
+      fileName: z.string().trim().min(1).max(200),
+      mimeType: z.string().trim().min(1).max(120),
+      dataUrl: z.string().min(1),
+      sizeBytes: z.coerce.number().min(0).default(0),
+    })
+    .optional(),
 })
 
 export const updateTenantSchema = z.object({
@@ -84,7 +97,7 @@ export const updateTenantSchema = z.object({
 
 export const createBillSchema = z.object({
   tenantId: z.string().min(1),
-  type: z.enum(['rent', 'electricity', 'water', 'penalty']),
+  type: z.enum(['rent', 'electricity', 'water', 'common', 'penalty']),
   period: z.string().trim().min(3).max(30),
   amount: z.coerce.number().min(0).max(10000000),
   dueDate: z.coerce.date(),
@@ -93,10 +106,19 @@ export const createBillSchema = z.object({
 /** Correct a bill after the fact. Only unpaid bills may be edited. */
 export const updateBillSchema = z.object({
   tenantId: z.string().min(1).optional(),
-  type: z.enum(['rent', 'electricity', 'water', 'penalty']).optional(),
+  type: z.enum(['rent', 'electricity', 'water', 'common', 'penalty']).optional(),
   period: z.string().trim().min(3).max(30).optional(),
   amount: z.coerce.number().min(0).max(10000000).optional(),
   dueDate: z.coerce.date().optional(),
+})
+
+/** Reversing a recorded payment always needs a written reason. */
+export const markUnpaidSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(4, 'Explain why this payment is being reversed')
+    .max(300),
 })
 
 export const markPaidSchema = z.object({

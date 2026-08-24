@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { IndianRupee, Pencil, Receipt, Search, TrendingUp } from 'lucide-react'
+import { IndianRupee, Pencil, Receipt, RotateCcw, Search, TrendingUp } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -40,18 +40,21 @@ import { billTypeLabels, groupBy } from '@/features/admin/utils'
 import { toast } from '@/hooks/use-toast'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { ErrorState, StatCard } from './components/admin-ui'
+import { MarkUnpaidModal } from './components/mark-unpaid-modal'
 
 const ALL = '__all__'
 const TYPES = ['rent', 'electricity', 'water', 'penalty']
 const METHODS = ['UPI', 'Card', 'Net Banking', 'Cash']
 
 export function AdminPaymentsPage() {
+  const queryClient = useQueryClient()
   const payments = usePayments()
   const [query, setQuery] = useState('')
   const [tenant, setTenant] = useState(ALL)
   const [type, setType] = useState(ALL)
   const [method, setMethod] = useState(ALL)
   const [toEdit, setToEdit] = useState<PaymentRow | null>(null)
+  const [toReverse, setToReverse] = useState<PaymentRow | null>(null)
 
   const rows = payments.data ?? []
 
@@ -151,7 +154,7 @@ export function AdminPaymentsPage() {
                             <TableHead className="hidden lg:table-cell">Date</TableHead>
                             <TableHead className="hidden xl:table-cell">Receipt</TableHead>
                             <TableHead className="text-right">Amount</TableHead>
-                            <TableHead className="text-right">Edit</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -176,15 +179,27 @@ export function AdminPaymentsPage() {
                                       {formatCurrency(p.amount)}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="size-8"
-                                        aria-label="Edit payment"
-                                        onClick={() => setToEdit(p)}
-                                      >
-                                        <Pencil className="size-4" />
-                                      </Button>
+                                      <div className="flex justify-end gap-1">
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="size-8"
+                                          aria-label="Edit payment"
+                                          onClick={() => setToEdit(p)}
+                                        >
+                                          <Pencil className="size-4" />
+                                        </Button>
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="size-8 text-destructive hover:text-destructive"
+                                          aria-label="Mark unpaid"
+                                          title="Reverse this payment"
+                                          onClick={() => setToReverse(p)}
+                                        >
+                                          <RotateCcw className="size-4" />
+                                        </Button>
+                                      </div>
                                     </TableCell>
                                   </TableRow>
                                 ))}
@@ -203,6 +218,24 @@ export function AdminPaymentsPage() {
       )}
 
       <EditPaymentModal payment={toEdit} onClose={() => setToEdit(null)} />
+      <MarkUnpaidModal
+        bill={
+          toReverse
+            ? {
+                id: toReverse.id,
+                label: `${billTypeLabels[toReverse.type]} · ${toReverse.period} · ${toReverse.tenantName}`,
+                amount: toReverse.amount,
+              }
+            : null
+        }
+        onClose={() => setToReverse(null)}
+        onDone={() => {
+          queryClient.invalidateQueries({ queryKey: adminKeys.payments() })
+          queryClient.invalidateQueries({ queryKey: adminKeys.bills() })
+          queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() })
+          queryClient.invalidateQueries({ queryKey: adminKeys.tenants() })
+        }}
+      />
     </PageContainer>
   )
 }

@@ -82,6 +82,10 @@ Think of it as: **Property** (a building) → contains **Units** (rooms/flats yo
 2. Enter their name, email, phone, and a **temporary password** (share this with them).
 3. Pick a **vacant unit** to assign them to. (Rent defaults to the unit's rent — you can
    override it.) Set the agreement length in months.
+   - Optionally record their **electricity sub-meter** number and its **initial reading**.
+     That reading is the baseline for their first bill — it is never charged as consumption.
+   - Optionally attach their **Aadhaar / ID proof**. Leaving it out is fine: the tenant can
+     upload it later from their own portal, and their panel shows whether it is on file.
 4. Click **Add tenant**. This automatically:
    - creates their **login**,
    - marks the unit **Occupied**,
@@ -90,7 +94,10 @@ Think of it as: **Property** (a building) → contains **Units** (rooms/flats yo
 
 ### View a tenant
 - Click **View** on any tenant row to open a panel with their contact details, rent,
-  deposit, agreement dates, **bills**, and **complaints**.
+  deposit, agreement dates, **bills**, **complaints**, their **sub-meter** (and the reading
+  their next bill starts from), and whether an **Aadhaar / ID proof** has been uploaded.
+- **Edit details** changes anything captured at onboarding — including moving them to a
+  different unit or resetting their password.
 
 ### Offboard (move out) a tenant
 - In the tenant's panel, click **Offboard tenant**. This frees their unit (back to Vacant)
@@ -115,7 +122,78 @@ Sidebar → **Billing**. This is where you raise and track every charge.
   **Paid** and appears in the Payments ledger.
 - Use the **All / Pending / Overdue / Paid** tabs to filter.
 
+### Reverse a payment recorded by mistake
+- On a paid bill, click **Mark unpaid** (also available from the **Payments** ledger).
+- You must enter **why** — cheque bounced, wrong tenant, duplicate entry. The note is kept
+  on the bill with your name and the time, and is shown beside the bill afterwards.
+- The bill returns to **due** (or **overdue**), leaves the Payments ledger, and the tenant
+  sees it as outstanding again.
+
+> This is also how you unblock a utility period you need to correct: reopening a finalized
+> utility bill is refused while any of its charges are paid, so reverse the payment first.
+
 > Bills a tenant hasn't paid become **Overdue** automatically once the due date passes.
+
+---
+
+## 6b. Utilities — electricity, water & common charges
+
+Sidebar → **Utilities**. Pick the property you are billing, then work in two tabs.
+
+### Setup (once per property)
+1. **Billing configuration** — choose how this property charges:
+   - *Fixed amount* — every tenant pays the same electricity charge.
+   - *Sub-meter based* — electricity from each tenant's meter.
+   - *Sub-meter + water + common* — all three measured.
+   - *Sub-meter + fixed water + fixed common* — metered power, flat water and common.
+   - *Custom* — set electricity, water and common independently (each can be meter based,
+     fixed, or not applicable).
+   Only the fields your choice needs are shown. Changes apply to **future** periods and to
+   any month still in **draft** — so you can start the month first and set water or common
+   charges up afterwards; the draft picks them up. Finalized bills never change.
+2. **Meters** — add a **main** meter for each provider connection (a property can have
+   several), and one **sub-meter** per unit with its initial reading. The column
+   *Next previous* shows the reading the next bill will start from; it advances by itself
+   when you finalize a period.
+   - On a sub-meter you can set **Fed by which connection**. Tenants tied to a connection
+     are charged that connection's own rate; untied tenants pay the blended property rate
+     (every bill added up, divided by every unit).
+
+### Monthly billing
+1. Choose the **period** and click **Start billing for this month**. This opens a *draft* —
+   nothing is charged yet.
+2. Enter each connection's **current reading** and the **amount on its bill** — one row
+   per main meter. Units and that connection's rate per unit are calculated for you, along
+   with the blended rate across all connections.
+3. Enter each tenant's **current reading**. Previous readings are filled in automatically.
+4. Enter the **water** and **common** figures if your configuration uses them.
+5. Units, rates, each tenant's amount and the totals **update by themselves** a moment
+   after you stop typing — there is no recalculate button to press. As you enter sub-meter
+   readings, each connection row shows how many units the sub-meters account for and how
+   many are **remaining** — the property's own use (common areas, pumps, lighting) plus
+   line loss. If the sub-meters ever read *higher* than the main meter, the figure turns
+   red so you can re-check before billing. Anything missing or
+   suspicious — a reading below last month's, a tenant with no meter, a missing bill
+   amount — is listed and blocks finalization until it is resolved.
+   **Save draft** keeps your progress for later; you do not need it before finalizing.
+6. A summary shows the **main meter units consumed**, the **total electricity bill**, the
+   rate, and how much is metered to tenants versus common areas.
+7. Review the **preview** — a row per tenant with their electricity, water and common
+   charge and how each was worked out — then **Finalize & generate bills** and confirm.
+
+Those building-level figures are printed on every tenant's bill too, so anyone can see
+where their rate came from.
+
+Finalizing creates one bill per tenant (visible to them immediately, added to their dues),
+locks the readings, and carries them forward to next month.
+
+### Correcting a finalized bill
+Open the period and click **Reopen for correction**, giving a reason. The generated charges
+are withdrawn and the readings unlock. This is only possible while **no tenant has paid**,
+and every open/save/finalize/reopen is kept in the period's **audit trail**.
+
+> Charges created this way appear in **Billing** marked *Utility*. They cannot be edited or
+> deleted there — reopen the period instead, so the bill and its calculation stay in step.
 
 ---
 
@@ -169,6 +247,24 @@ Sidebar → **Settings**:
 - **Organization** — your business name and **billing defaults** (currency, rent due day,
   penalty per day, grace days, support contact). These defaults apply to new tenancies.
 - **Change password** — update your admin login password.
+
+---
+
+## 11b. Notifications
+
+The **bell** in the top bar shows what has happened in your workspace over the last 30
+days, drawn from your real records:
+
+- payments received (who paid, how much, by which method),
+- complaints raised, with their priority,
+- tenants onboarded,
+- notices you published,
+- a single line summarising anything **overdue**.
+
+Click a notification to jump straight to the relevant screen; it is marked read as you
+open it. **Mark all read** clears the badge. Read state is stored on your account, so it
+survives a refresh and follows you to another device. The feed refreshes about once a
+minute and whenever you return to the tab.
 
 ---
 

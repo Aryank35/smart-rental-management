@@ -1,8 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { AlertTriangle, IndianRupee, Pencil, RotateCcw, Search, UserPlus, Users } from 'lucide-react'
+import {
+  AlertTriangle,
+  FileCheck2,
+  FileWarning,
+  Gauge,
+  IndianRupee,
+  Pencil,
+  RotateCcw,
+  Search,
+  UserPlus,
+  Users,
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -62,7 +73,7 @@ import {
 import { billTypeLabels, furnishingLabels } from '@/features/admin/utils'
 import { paymentStatusBadge } from '@/features/tenant/utils'
 import { toast } from '@/hooks/use-toast'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { compareNatural, formatCurrency, formatDate } from '@/lib/utils'
 import { ErrorState, StatCard } from './components/admin-ui'
 
 export function AdminTenantsPage() {
@@ -225,6 +236,13 @@ function CreateTenantModal({
 }) {
   const queryClient = useQueryClient()
   const vacantUnits = useVacantUnits()
+  const aadhaarRef = useRef<HTMLInputElement>(null)
+  const [aadhaar, setAadhaar] = useState<{
+    fileName: string
+    mimeType: string
+    dataUrl: string
+    sizeBytes: number
+  } | null>(null)
   const {
     register,
     handleSubmit,
@@ -237,14 +255,35 @@ function CreateTenantModal({
     defaultValues: { agreementMonths: 11 },
   })
 
+  const onAadhaarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return setAadhaar(null)
+    if (file.size > 3 * 1024 * 1024) {
+      toast.error('File is too large. Please keep it under 3 MB.')
+      e.target.value = ''
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () =>
+      setAadhaar({
+        fileName: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        dataUrl: reader.result as string,
+        sizeBytes: file.size,
+      })
+    reader.readAsDataURL(file)
+  }
+
   const mutation = useMutation({
-    mutationFn: createTenant,
+    mutationFn: (d: TenantInput) => createTenant({ ...d, aadhaar: aadhaar ?? undefined }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.tenants() })
       queryClient.invalidateQueries({ queryKey: adminKeys.vacantUnits() })
       queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() })
       queryClient.invalidateQueries({ queryKey: adminKeys.properties() })
       toast.success('Tenant onboarded. Share their login credentials with them.')
+      setAadhaar(null)
+      if (aadhaarRef.current) aadhaarRef.current.value = ''
       reset()
       onOpenChange(false)
     },
@@ -322,6 +361,41 @@ function CreateTenantModal({
 
           <FormField label="Occupation" htmlFor="occupation" error={errors.occupation?.message}>
             <Input id="occupation" placeholder="Software Engineer" {...register('occupation')} />
+          </FormField>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="Electricity sub-meter"
+              htmlFor="subMeterLabel"
+              error={errors.subMeterLabel?.message}
+              hint="Optional — can be fitted later in Utilities"
+            >
+              <Input id="subMeterLabel" placeholder="SM-102" {...register('subMeterLabel')} />
+            </FormField>
+            <FormField
+              label="Initial meter reading"
+              htmlFor="initialReading"
+              error={errors.initialReading?.message}
+              hint="The baseline — never billed as consumption"
+            >
+              <Input id="initialReading" type="number" placeholder="1250" {...register('initialReading')} />
+            </FormField>
+          </div>
+
+          <FormField
+            label="Aadhaar / ID proof"
+            hint="Optional — the tenant can upload it later from their portal"
+          >
+            <input
+              ref={aadhaarRef}
+              type="file"
+              accept="image/*,application/pdf"
+              onChange={onAadhaarFile}
+              className="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-sm file:font-medium hover:file:opacity-90"
+            />
+            {aadhaar && (
+              <p className="mt-1 text-xs text-muted-foreground">{aadhaar.fileName} attached</p>
+            )}
           </FormField>
 
           <ModalFooter>
@@ -432,6 +506,63 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
               <Info label="Agreement ends" value={formatDate(tenant.data.agreementEndsAt)} />
               <Info label="Occupation" value={tenant.data.occupation || '—'} />
             </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-md border border-border p-2.5 text-sm">
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Gauge className="size-3.5" /> Electricity sub-meter
+                </p>
+                {tenant.data.meter ? (
+                  <>
+                    <p className="mt-0.5 font-medium">{tenant.data.meter.label}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Next bill starts from {tenant.data.meter.nextPreviousReading}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    Not fitted — add one in Utilities → Setup.
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-md border border-border p-2.5 text-sm">
+                <p className="text-xs text-muted-foreground">Aadhaar / ID proof</p>
+                {tenant.data.identityDocuments.length > 0 ? (
+                  <p className="mt-0.5 flex items-center gap-1.5 font-medium text-success">
+                    <FileCheck2 className="size-4" /> Uploaded
+                  </p>
+                ) : (
+                  <p className="mt-0.5 flex items-center gap-1.5 font-medium text-warning">
+                    <FileWarning className="size-4" /> Not uploaded
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  {tenant.data.identityDocuments[0]?.fileName ??
+                    'Optional — the tenant can upload it from their portal.'}
+                </p>
+              </div>
+            </div>
+
+            {tenant.data.utilityBills.length > 0 && (
+              <div>
+                <h4 className="mb-2 text-sm font-semibold">Utility bills</h4>
+                <div className="space-y-2">
+                  {tenant.data.utilityBills.slice(0, 6).map((u) => (
+                    <div
+                      key={u.id}
+                      className="flex items-center justify-between rounded-md border border-border p-2.5 text-sm"
+                    >
+                      <div>
+                        <p className="font-medium">{u.periodLabel}</p>
+                        <p className="font-mono text-[11px] text-muted-foreground">{u.billNo}</p>
+                      </div>
+                      <span className="tabular-nums">{formatCurrency(u.total)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {(tenant.data.amenities.length > 0 || tenant.data.furnished) && (
               <div>
@@ -694,7 +825,7 @@ function EditTenantModal({
     onError: (err: Error) => toast.error(err.message),
   })
 
-  // The tenant keeps their own unit in the list alongside the free ones.
+  // The tenant keeps their own unit at the top; the free ones follow in unit-number order.
   const unitChoices = [
     ...(tenant.unitId
       ? [
@@ -706,6 +837,8 @@ function EditTenantModal({
       : []),
     ...(vacantUnits.data ?? [])
       .filter((u) => u.id !== tenant.unitId)
+      .slice()
+      .sort((a, b) => compareNatural(a.propertyName, b.propertyName) || compareNatural(a.label, b.label))
       .map((u) => ({
         id: u.id,
         label: `${u.propertyName} · ${u.label} — ${formatCurrency(u.rentAmount)}/mo`,

@@ -25,6 +25,15 @@ const userSchema = new Schema(
     occupation: { type: String },
     emergencyContact: { type: emergencyContactSchema },
     profileComplete: { type: Boolean, default: false },
+    /**
+     * Notification read state. The feed itself is derived from real records, so
+     * only what the user has already seen needs storing: everything up to
+     * `readAt`, plus individually opened items.
+     */
+    notifications: {
+      readAt: { type: Date, default: null },
+      readIds: { type: [String], default: [] },
+    },
   },
   { timestamps: true }
 )

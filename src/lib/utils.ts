@@ -55,3 +55,32 @@ export function getInitials(name: string) {
     .map((part) => part[0]?.toUpperCase() ?? '')
     .join('')
 }
+
+/**
+ * Compare labels the way people read them: "2" before "10", "A-2" before
+ * "A-10". Used for unit numbers and meter serials.
+ */
+export function compareNatural(a: string, b: string): number {
+  return (a ?? '').localeCompare(b ?? '', undefined, { numeric: true, sensitivity: 'base' })
+}
+
+/** "2h ago", "Yesterday", "3 Jun" — how recent an event was, in plain words. */
+export function relativeTime(value: string | Date) {
+  const then = new Date(value).getTime()
+  if (Number.isNaN(then)) return ''
+  const diffMs = Date.now() - then
+  const future = diffMs < 0
+  const minutes = Math.round(Math.abs(diffMs) / 60000)
+
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return future ? `In ${minutes}m` : `${minutes}m ago`
+
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return future ? `In ${hours}h` : `${hours}h ago`
+
+  const days = Math.round(hours / 24)
+  if (days === 1) return future ? 'Tomorrow' : 'Yesterday'
+  if (days < 7) return future ? `In ${days} days` : `${days} days ago`
+
+  return formatDate(value)
+}

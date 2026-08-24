@@ -9,7 +9,8 @@
     "start": "tsx src/index.ts",
     "start:compiled": "node dist/index.js",
     "seed": "tsx src/seed.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/services/*.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -52,7 +52,11 @@ export const getTenants = () => api.get<TenantRow[]>('/admin/tenants')
 export const getTenant = (id: string) => api.get<TenantDetail>(`/admin/tenants/${id}`)
 export const getTenantOptions = () => api.get<TenantOption[]>('/admin/tenant-options')
 export const getVacantUnits = () => api.get<VacantUnit[]>('/admin/vacant-units')
-export const createTenant = (input: TenantInput) =>
+export interface TenantCreatePayload extends TenantInput {
+  /** Aadhaar / ID proof. Optional — its absence never blocks registration. */
+  aadhaar?: { fileName: string; mimeType: string; dataUrl: string; sizeBytes: number }
+}
+export const createTenant = (input: TenantCreatePayload) =>
   api.post<{ id: string; userId: string }>('/admin/tenants', input)
 export interface TenantUpdatePayload {
   name?: string
@@ -90,6 +94,13 @@ export const generateRent = () =>
 /** Also used to correct an already-recorded payment (method and/or date). */
 export const markBillPaid = (id: string, method: string, paidOn?: string) =>
   api.post<{ id: string }>(`/admin/bills/${id}/mark-paid`, { method, paidOn })
+/**
+ * Reverse a recorded payment. The reason is required and kept on the bill's
+ * audit trail.
+ */
+export const markBillUnpaid = (id: string, reason: string) =>
+  api.post<{ id: string; status: string }>(`/admin/bills/${id}/mark-unpaid`, { reason })
+
 export const updateBill = (
   id: string,
   input: {

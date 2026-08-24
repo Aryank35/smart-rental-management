@@ -35,6 +35,7 @@ import {
   listTenants,
   listVacantUnits,
   markBillPaid,
+  markBillUnpaid,
   offboardTenant,
   restoreTenant,
   tenantOptions,
@@ -50,6 +51,23 @@ import {
   updateTenant,
   updateUnit,
 } from '../controllers/admin.controller.js'
+import {
+  createMeter,
+  deleteMeter,
+  finalizeBillingRun,
+  getBillingRun,
+  getUtilityBill,
+  getUtilityConfig,
+  listBillingRuns,
+  listMeters,
+  listUtilityBills,
+  openBillingRun,
+  previewBillingRun,
+  reopenBillingRun,
+  saveBillingRun,
+  updateMeter,
+  updateUtilityConfig,
+} from '../controllers/utility.controller.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { asyncHandler } from '../utils/http.js'
 
@@ -91,6 +109,7 @@ adminRouter.post('/bills', asyncHandler(createBill))
 adminRouter.post('/bills/generate-rent', asyncHandler(generateRent))
 adminRouter.patch('/bills/:id', asyncHandler(updateBill))
 adminRouter.post('/bills/:id/mark-paid', asyncHandler(markBillPaid))
+adminRouter.post('/bills/:id/mark-unpaid', asyncHandler(markBillUnpaid))
 adminRouter.delete('/bills/:id', asyncHandler(deleteBill))
 adminRouter.get('/payments', asyncHandler(listPayments))
 
@@ -120,6 +139,23 @@ adminRouter.post('/documents', asyncHandler(createDocument))
 adminRouter.get('/documents/:id/download', asyncHandler(downloadDocument))
 adminRouter.patch('/documents/:id', asyncHandler(updateDocument))
 adminRouter.delete('/documents/:id', asyncHandler(deleteDocument))
+
+// Utility billing — configuration, meters, monthly runs, generated bills
+adminRouter.get('/properties/:id/utility-config', asyncHandler(getUtilityConfig))
+adminRouter.put('/properties/:id/utility-config', asyncHandler(updateUtilityConfig))
+adminRouter.get('/meters', asyncHandler(listMeters))
+adminRouter.post('/meters', asyncHandler(createMeter))
+adminRouter.patch('/meters/:id', asyncHandler(updateMeter))
+adminRouter.delete('/meters/:id', asyncHandler(deleteMeter))
+adminRouter.get('/billing-runs', asyncHandler(listBillingRuns))
+adminRouter.post('/billing-runs', asyncHandler(openBillingRun))
+adminRouter.get('/billing-runs/:id', asyncHandler(getBillingRun))
+adminRouter.patch('/billing-runs/:id', asyncHandler(saveBillingRun))
+adminRouter.post('/billing-runs/:id/preview', asyncHandler(previewBillingRun))
+adminRouter.post('/billing-runs/:id/finalize', asyncHandler(finalizeBillingRun))
+adminRouter.post('/billing-runs/:id/reopen', asyncHandler(reopenBillingRun))
+adminRouter.get('/utility-bills', asyncHandler(listUtilityBills))
+adminRouter.get('/utility-bills/:id', asyncHandler(getUtilityBill))
 
 // Settings
 adminRouter.get('/settings', asyncHandler(getSettings))

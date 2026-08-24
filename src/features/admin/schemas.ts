@@ -45,6 +45,10 @@ export const tenantSchema = z.object({
   monthlyRent: z.coerce.number().min(0).max(10000000).optional(),
   agreementMonths: z.coerce.number().int().min(1).max(120),
   occupation: z.string().trim().max(80).optional(),
+  /** Electricity sub-meter on the unit — optional, addable later in Utilities. */
+  subMeterLabel: z.string().trim().max(40).optional(),
+  /** Baseline reading: the starting point, never charged as consumption. */
+  initialReading: z.coerce.number().min(0).max(100000000).optional(),
 })
 export type TenantInput = z.infer<typeof tenantSchema>
 
@@ -90,7 +94,7 @@ export type TenantUpdateInput = z.infer<typeof tenantUpdateSchema>
 
 export const billSchema = z.object({
   tenantId: z.string().min(1, 'Select a tenant'),
-  type: z.enum(['rent', 'electricity', 'water', 'penalty']),
+  type: z.enum(['rent', 'electricity', 'water', 'common', 'penalty']),
   period: z.string().trim().min(3, 'Period is required').max(30),
   amount: z.coerce.number().min(1, 'Amount is required').max(10000000),
   dueDate: z.string().min(1, 'Due date is required'),

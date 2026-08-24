@@ -4,7 +4,7 @@ export type OccupancyStatus = 'active' | 'notice-period' | 'vacated'
 
 export type NoticeCategory = 'maintenance' | 'rent' | 'community' | 'emergency'
 
-export type UtilityBillType = 'electricity' | 'water'
+export type UtilityBillType = 'electricity' | 'water' | 'common'
 
 export type ComplaintCategory =
   | 'maintenance'

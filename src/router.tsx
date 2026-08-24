@@ -22,6 +22,7 @@ import { AdminPropertiesPage } from '@/pages/admin/properties'
 import { AdminPropertyDetailPage } from '@/pages/admin/property-detail'
 import { AdminTenantsPage } from '@/pages/admin/tenants'
 import { AdminBillingPage } from '@/pages/admin/billing'
+import { AdminUtilitiesPage } from '@/pages/admin/utilities'
 import { AdminPaymentsPage } from '@/pages/admin/payments'
 import { AdminComplaintsPage } from '@/pages/admin/complaints'
 import { AdminNoticesPage } from '@/pages/admin/notices'
@@ -99,6 +100,7 @@ export const router = createBrowserRouter([
           { path: '/admin/properties/:id', element: <AdminPropertyDetailPage /> },
           { path: '/admin/tenants', element: <AdminTenantsPage /> },
           { path: '/admin/billing', element: <AdminBillingPage /> },
+          { path: '/admin/utilities', element: <AdminUtilitiesPage /> },
           { path: '/admin/payments', element: <AdminPaymentsPage /> },
           { path: '/admin/complaints', element: <AdminComplaintsPage /> },
           { path: '/admin/notices', element: <AdminNoticesPage /> },

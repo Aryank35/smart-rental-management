@@ -26,6 +26,7 @@ export const billTypeLabels: Record<string, string> = {
   rent: 'Rent',
   electricity: 'Electricity',
   water: 'Water',
+  common: 'Common charges',
   penalty: 'Penalty',
 }
 
