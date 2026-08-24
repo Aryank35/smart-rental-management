@@ -63,7 +63,7 @@ function ProfileForm() {
       <CardContent>
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
           <ReadOnly label="Name" value={user?.name ?? '—'} />
-          <ReadOnly label="Email" value={user?.email ?? '—'} />
+          <ReadOnly label="Email" value={user?.email || '—'} />
           <ReadOnly label="Phone" value={user?.phone ?? '—'} />
         </div>
 

@@ -54,7 +54,22 @@ export const getTenantOptions = () => api.get<TenantOption[]>('/admin/tenant-opt
 export const getVacantUnits = () => api.get<VacantUnit[]>('/admin/vacant-units')
 export const createTenant = (input: TenantInput) =>
   api.post<{ id: string; userId: string }>('/admin/tenants', input)
-export const updateTenant = (id: string, input: Record<string, unknown>) =>
+export interface TenantUpdatePayload {
+  name?: string
+  /** '' clears the email. */
+  email?: string
+  phone?: string
+  occupation?: string
+  status?: 'active' | 'inactive'
+  unitId?: string
+  monthlyRent?: number
+  securityDeposit?: number
+  movedInAt?: string
+  agreementEndsAt?: string
+  /** Only send this to reset the tenant's login password. */
+  password?: string
+}
+export const updateTenant = (id: string, input: TenantUpdatePayload) =>
   api.patch<{ id: string }>(`/admin/tenants/${id}`, input)
 export const offboardTenant = (
   id: string,
@@ -72,8 +87,19 @@ export const getBills = () => api.get<BillRow[]>('/admin/bills')
 export const createBill = (input: BillInput) => api.post<{ id: string }>('/admin/bills', input)
 export const generateRent = () =>
   api.post<{ generated: number; period: string }>('/admin/bills/generate-rent')
-export const markBillPaid = (id: string, method: string) =>
-  api.post<{ id: string }>(`/admin/bills/${id}/mark-paid`, { method })
+/** Also used to correct an already-recorded payment (method and/or date). */
+export const markBillPaid = (id: string, method: string, paidOn?: string) =>
+  api.post<{ id: string }>(`/admin/bills/${id}/mark-paid`, { method, paidOn })
+export const updateBill = (
+  id: string,
+  input: {
+    tenantId?: string
+    type?: BillInput['type']
+    period?: string
+    amount?: number
+    dueDate?: string
+  }
+) => api.patch<{ id: string }>(`/admin/bills/${id}`, input)
 export const deleteBill = (id: string) => api.delete<void>(`/admin/bills/${id}`)
 export const getPayments = () => api.get<PaymentRow[]>('/admin/payments')
 
@@ -110,6 +136,11 @@ export const downloadAdminDocument = (id: string) =>
   api.get<{ fileName: string; mimeType: string; dataUrl: string }>(
     `/admin/documents/${id}/download`
   )
+/** Metadata only — the uploaded file itself cannot be swapped. */
+export const updateDocument = (
+  id: string,
+  input: Pick<DocumentUpload, 'title' | 'category' | 'audience' | 'tenantId'>
+) => api.patch<{ id: string }>(`/admin/documents/${id}`, input)
 export const deleteDocument = (id: string) => api.delete<void>(`/admin/documents/${id}`)
 
 /* Collections (community/event contributions) */

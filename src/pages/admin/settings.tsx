@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { Building2, CreditCard, KeyRound, SlidersHorizontal } from 'lucide-react'
+import { Building2, CreditCard, KeyRound, SlidersHorizontal, UserCog } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -11,15 +11,18 @@ import { Input } from '@/components/ui/input'
 import { PageContainer } from '@/components/layout/page-container'
 import { PasswordInput } from '@/components/ui/password-input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { changePassword as changePasswordApi } from '@/features/auth/api'
+import { changePassword as changePasswordApi, updateAccount } from '@/features/auth/api'
 import { updateSettings } from '@/features/admin/api'
 import { adminKeys, useSettings } from '@/features/admin/queries'
 import {
+  accountSchema,
   changePasswordSchema,
   settingsSchema,
+  type AccountInput,
   type ChangePasswordInput,
   type SettingsInput,
 } from '@/features/admin/schemas'
+import { useAuthStore } from '@/stores/auth-store'
 import { toast } from '@/hooks/use-toast'
 import { ErrorState } from './components/admin-ui'
 
@@ -51,6 +54,7 @@ export function AdminSettingsPage() {
                 .tenantPaymentMethods as SettingsInput['tenantPaymentMethods'],
             }}
           />
+          <AccountForm />
           <ChangePasswordForm />
         </div>
       )}
@@ -194,6 +198,65 @@ function OrgSettingsForm({ defaults }: { defaults: SettingsInput }) {
 
           <div className="flex justify-end">
             <Button type="submit" loading={mutation.isPending} disabled={!isDirty}>
+              Save changes
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The admin's own login details — editable any time after signup. */
+function AccountForm() {
+  const user = useAuthStore((s) => s.user)
+  const setUser = useAuthStore((s) => s.setUser)
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<AccountInput>({
+    resolver: zodResolver(accountSchema),
+    defaultValues: { name: user?.name ?? '', email: user?.email ?? '', phone: user?.phone ?? '' },
+  })
+
+  useEffect(() => {
+    if (user) reset({ name: user.name, email: user.email, phone: user.phone })
+  }, [user, reset])
+
+  const mutation = useMutation({
+    mutationFn: (d: AccountInput) => updateAccount(d),
+    onSuccess: (updated) => {
+      setUser(updated)
+      toast.success('Account updated.')
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <UserCog className="size-4" /> Your account
+        </CardTitle>
+        <CardDescription>The name, email and phone you sign in with.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form className="space-y-4" onSubmit={handleSubmit((d) => mutation.mutate(d))} noValidate>
+          <FormField label="Full name" htmlFor="account-name" required error={errors.name?.message}>
+            <Input id="account-name" error={!!errors.name} {...register('name')} />
+          </FormField>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Email" htmlFor="account-email" required error={errors.email?.message}>
+              <Input id="account-email" type="email" error={!!errors.email} {...register('email')} />
+            </FormField>
+            <FormField label="Phone" htmlFor="account-phone" required error={errors.phone?.message}>
+              <Input id="account-phone" error={!!errors.phone} {...register('phone')} />
+            </FormField>
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" loading={mutation.isPending}>
               Save changes
             </Button>
           </div>

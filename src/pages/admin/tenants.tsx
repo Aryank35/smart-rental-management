@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { AlertTriangle, IndianRupee, RotateCcw, Search, UserPlus, Users } from 'lucide-react'
+import { AlertTriangle, IndianRupee, Pencil, RotateCcw, Search, UserPlus, Users } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -44,9 +44,21 @@ import {
   TableWrapper,
 } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
-import { createTenant, offboardTenant, restoreTenant } from '@/features/admin/api'
+import {
+  createTenant,
+  offboardTenant,
+  restoreTenant,
+  updateTenant,
+  type TenantUpdatePayload,
+} from '@/features/admin/api'
 import { adminKeys, useTenant, useTenants, useVacantUnits } from '@/features/admin/queries'
-import { tenantSchema, type TenantInput } from '@/features/admin/schemas'
+import type { TenantDetail } from '@/features/admin/types'
+import {
+  tenantSchema,
+  tenantUpdateSchema,
+  type TenantInput,
+  type TenantUpdateInput,
+} from '@/features/admin/schemas'
 import { billTypeLabels, furnishingLabels } from '@/features/admin/utils'
 import { paymentStatusBadge } from '@/features/tenant/utils'
 import { toast } from '@/hooks/use-toast'
@@ -158,7 +170,7 @@ export function AdminTenantsPage() {
                         <TableRow key={t.id}>
                           <TableCell>
                             <p className="font-medium">{t.name}</p>
-                            <p className="text-xs text-muted-foreground">{t.email}</p>
+                            <p className="text-xs text-muted-foreground">{t.email || t.phone}</p>
                           </TableCell>
                           <TableCell className="hidden text-sm md:table-cell">
                             {t.propertyName} · {t.roomNumber}
@@ -256,7 +268,12 @@ function CreateTenantModal({
           </FormField>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Email" htmlFor="email" required error={errors.email?.message}>
+            <FormField
+              label="Email"
+              htmlFor="email"
+              error={errors.email?.message}
+              hint="Optional — you can add it later"
+            >
               <Input id="email" type="email" placeholder="tenant@email.com" error={!!errors.email} {...register('email')} />
             </FormField>
             <FormField label="Phone" htmlFor="phone" required error={errors.phone?.message}>
@@ -328,6 +345,7 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
   const [reason, setReason] = useState('')
   const [deduction, setDeduction] = useState('')
   const [deductionNote, setDeductionNote] = useState('')
+  const [editOpen, setEditOpen] = useState(false)
 
   const resetOffboardForm = () => {
     setOffboarding(false)
@@ -371,11 +389,13 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
   })
 
   return (
+    <>
     <Drawer
       open={!!id}
       onOpenChange={(o) => {
         if (!o) {
           resetOffboardForm()
+          setEditOpen(false)
           onClose()
         }
       }}
@@ -396,13 +416,21 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
               </DrawerDescription>
             </DrawerHeader>
 
+            <div className="flex justify-end">
+              <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+                <Pencil className="size-4" />
+                Edit details
+              </Button>
+            </div>
+
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <Info label="Email" value={tenant.data.email} />
+              <Info label="Email" value={tenant.data.email || '—'} />
               <Info label="Phone" value={tenant.data.phone} />
               <Info label="Monthly rent" value={formatCurrency(tenant.data.monthlyRent)} />
               <Info label="Deposit" value={formatCurrency(tenant.data.securityDeposit)} />
               <Info label="Moved in" value={formatDate(tenant.data.movedInAt)} />
               <Info label="Agreement ends" value={formatDate(tenant.data.agreementEndsAt)} />
+              <Info label="Occupation" value={tenant.data.occupation || '—'} />
             </div>
 
             {(tenant.data.amenities.length > 0 || tenant.data.furnished) && (
@@ -581,6 +609,239 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
         )}
       </DrawerContent>
     </Drawer>
+
+    {tenant.data && (
+      <EditTenantModal
+        tenant={tenant.data}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        onSaved={invalidateAll}
+      />
+    )}
+    </>
+  )
+}
+
+/** Full post-onboarding edit: contact details, unit, money, dates and password. */
+function EditTenantModal({
+  tenant,
+  open,
+  onOpenChange,
+  onSaved,
+}: {
+  tenant: TenantDetail
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSaved: () => void
+}) {
+  const vacantUnits = useVacantUnits()
+  const vacated = tenant.occupancy === 'vacated'
+
+  const defaults = useMemo(
+    () => ({
+      name: tenant.name,
+      email: tenant.email,
+      phone: tenant.phone,
+      occupation: tenant.occupation ?? '',
+      unitId: tenant.unitId ?? '',
+      monthlyRent: tenant.monthlyRent,
+      securityDeposit: tenant.securityDeposit,
+      movedInAt: tenant.movedInAt.slice(0, 10),
+      agreementEndsAt: tenant.agreementEndsAt.slice(0, 10),
+      password: '',
+    }),
+    [tenant]
+  )
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<TenantUpdateInput>({
+    resolver: zodResolver(tenantUpdateSchema),
+    defaultValues: defaults,
+  })
+
+  // Re-seed whenever the drawer switches tenant or the modal reopens.
+  useEffect(() => {
+    if (open) reset(defaults)
+  }, [open, defaults, reset])
+
+  const mutation = useMutation({
+    mutationFn: (d: TenantUpdateInput) => {
+      const payload: TenantUpdatePayload = {
+        name: d.name,
+        email: d.email ?? '',
+        phone: d.phone,
+        occupation: d.occupation ?? '',
+        monthlyRent: d.monthlyRent,
+        securityDeposit: d.securityDeposit,
+        movedInAt: d.movedInAt,
+        agreementEndsAt: d.agreementEndsAt,
+      }
+      if (d.unitId && !vacated) payload.unitId = d.unitId
+      if (d.password) payload.password = d.password
+      return updateTenant(tenant.id, payload)
+    },
+    onSuccess: () => {
+      onSaved()
+      toast.success('Tenant updated.')
+      onOpenChange(false)
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+
+  // The tenant keeps their own unit in the list alongside the free ones.
+  const unitChoices = [
+    ...(tenant.unitId
+      ? [
+          {
+            id: tenant.unitId,
+            label: `${tenant.propertyName} · ${tenant.roomNumber} (current)`,
+          },
+        ]
+      : []),
+    ...(vacantUnits.data ?? [])
+      .filter((u) => u.id !== tenant.unitId)
+      .map((u) => ({
+        id: u.id,
+        label: `${u.propertyName} · ${u.label} — ${formatCurrency(u.rentAmount)}/mo`,
+      })),
+  ]
+
+  return (
+    <Modal open={open} onOpenChange={onOpenChange}>
+      <ModalContent className="max-h-[90vh] overflow-y-auto">
+        <ModalHeader>
+          <ModalTitle>Edit tenant</ModalTitle>
+          <ModalDescription>Update {tenant.name}&rsquo;s details, unit or login.</ModalDescription>
+        </ModalHeader>
+        <form className="space-y-4" onSubmit={handleSubmit((d) => mutation.mutate(d))} noValidate>
+          <FormField label="Full name" htmlFor="edit-name" required error={errors.name?.message}>
+            <Input id="edit-name" error={!!errors.name} {...register('name')} />
+          </FormField>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="Email"
+              htmlFor="edit-email"
+              error={errors.email?.message}
+              hint="Optional — leave blank to remove it"
+            >
+              <Input
+                id="edit-email"
+                type="email"
+                placeholder="tenant@email.com"
+                error={!!errors.email}
+                {...register('email')}
+              />
+            </FormField>
+            <FormField label="Phone" htmlFor="edit-phone" required error={errors.phone?.message}>
+              <Input id="edit-phone" error={!!errors.phone} {...register('phone')} />
+            </FormField>
+          </div>
+
+          <FormField
+            label="Unit"
+            error={errors.unitId?.message}
+            hint={
+              vacated
+                ? 'Restore this tenant before moving them into a unit'
+                : 'Moving them frees the old unit and occupies the new one'
+            }
+          >
+            <Select
+              value={watch('unitId') ?? ''}
+              onValueChange={(v) => setValue('unitId', v, { shouldValidate: true })}
+              disabled={vacated}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select a unit" />
+              </SelectTrigger>
+              <SelectContent>
+                {unitChoices.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="Monthly rent (₹)"
+              htmlFor="edit-rent"
+              required
+              error={errors.monthlyRent?.message}
+            >
+              <Input id="edit-rent" type="number" error={!!errors.monthlyRent} {...register('monthlyRent')} />
+            </FormField>
+            <FormField
+              label="Security deposit (₹)"
+              htmlFor="edit-deposit"
+              error={errors.securityDeposit?.message}
+            >
+              <Input id="edit-deposit" type="number" {...register('securityDeposit')} />
+            </FormField>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Moved in" htmlFor="edit-movedin" required error={errors.movedInAt?.message}>
+              <Input id="edit-movedin" type="date" error={!!errors.movedInAt} {...register('movedInAt')} />
+            </FormField>
+            <FormField
+              label="Agreement ends"
+              htmlFor="edit-agreement"
+              required
+              error={errors.agreementEndsAt?.message}
+            >
+              <Input
+                id="edit-agreement"
+                type="date"
+                error={!!errors.agreementEndsAt}
+                {...register('agreementEndsAt')}
+              />
+            </FormField>
+          </div>
+
+          <FormField label="Occupation" htmlFor="edit-occupation" error={errors.occupation?.message}>
+            <Input id="edit-occupation" placeholder="Software Engineer" {...register('occupation')} />
+          </FormField>
+
+          <FormField
+            label="New password"
+            htmlFor="edit-password"
+            error={errors.password?.message}
+            hint="Leave blank to keep their current password"
+          >
+            <PasswordInput
+              id="edit-password"
+              placeholder="••••••••"
+              error={!!errors.password}
+              {...register('password')}
+            />
+          </FormField>
+
+          <ModalFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={mutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" loading={mutation.isPending}>
+              Save changes
+            </Button>
+          </ModalFooter>
+        </form>
+      </ModalContent>
+    </Modal>
   )
 }
 

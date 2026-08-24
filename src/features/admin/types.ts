@@ -123,6 +123,7 @@ export interface TenantDetail {
   status: 'active' | 'inactive'
   occupation: string | null
   emergencyContact: { name: string; phone: string; relation?: string } | null
+  unitId: string | null
   propertyName: string
   roomNumber: string
   floor: number

@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { Bell, Eye, Plus, Search, Trash2 } from 'lucide-react'
+import { Bell, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -28,10 +28,10 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { createNotice, deleteNotice } from '@/features/admin/api'
+import { createNotice, deleteNotice, updateNotice } from '@/features/admin/api'
 import { adminKeys, useAdminNotices } from '@/features/admin/queries'
 import { noticeSchema, type NoticeInput } from '@/features/admin/schemas'
-import type { NoticeCategory } from '@/features/admin/types'
+import type { AdminNotice, NoticeCategory } from '@/features/admin/types'
 import { noticeCategoryBadge } from '@/features/tenant/utils'
 import { toast } from '@/hooks/use-toast'
 import { formatDate } from '@/lib/utils'
@@ -48,6 +48,7 @@ export function AdminNoticesPage() {
   const notices = useAdminNotices()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [toEdit, setToEdit] = useState<AdminNotice | null>(null)
   const [query, setQuery] = useState('')
   const [toDelete, setToDelete] = useState<{ id: string; title: string } | null>(null)
 
@@ -131,15 +132,29 @@ export function AdminNoticesPage() {
                         </span>
                       </div>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-8 text-destructive hover:text-destructive"
-                      aria-label="Delete notice"
-                      onClick={() => setToDelete({ id: n.id, title: n.title })}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        aria-label="Edit notice"
+                        onClick={() => {
+                          setToEdit(n)
+                          setOpen(true)
+                        }}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-destructive hover:text-destructive"
+                        aria-label="Delete notice"
+                        onClick={() => setToDelete({ id: n.id, title: n.title })}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -149,7 +164,14 @@ export function AdminNoticesPage() {
         </div>
       )}
 
-      <NoticeFormModal open={open} onOpenChange={setOpen} />
+      <NoticeFormModal
+        notice={toEdit}
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o)
+          if (!o) setToEdit(null)
+        }}
+      />
       <ConfirmDeleteModal
         open={!!toDelete}
         onOpenChange={(o) => !o && setToDelete(null)}
@@ -163,10 +185,15 @@ export function AdminNoticesPage() {
   )
 }
 
+const EMPTY_NOTICE: NoticeInput = { category: 'community', title: '', excerpt: '', body: '' }
+
+/** Publish a notice, or edit one already posted — pass `notice` to edit. */
 function NoticeFormModal({
+  notice,
   open,
   onOpenChange,
 }: {
+  notice?: AdminNotice | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -180,15 +207,30 @@ function NoticeFormModal({
     formState: { errors },
   } = useForm<NoticeInput>({
     resolver: zodResolver(noticeSchema),
-    defaultValues: { category: 'community', title: '', excerpt: '', body: '' },
+    defaultValues: EMPTY_NOTICE,
   })
 
+  useEffect(() => {
+    if (!open) return
+    reset(
+      notice
+        ? {
+            title: notice.title,
+            category: notice.category,
+            excerpt: notice.excerpt,
+            body: notice.body ?? '',
+          }
+        : EMPTY_NOTICE
+    )
+  }, [open, notice, reset])
+
   const mutation = useMutation({
-    mutationFn: createNotice,
+    mutationFn: (input: NoticeInput) =>
+      notice ? updateNotice(notice.id, input) : createNotice(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.notices() })
-      toast.success('Notice published.')
-      reset()
+      toast.success(notice ? 'Notice updated.' : 'Notice published.')
+      reset(EMPTY_NOTICE)
       onOpenChange(false)
     },
     onError: (err: Error) => toast.error(err.message),
@@ -198,8 +240,12 @@ function NoticeFormModal({
     <Modal open={open} onOpenChange={onOpenChange}>
       <ModalContent>
         <ModalHeader>
-          <ModalTitle>New notice</ModalTitle>
-          <ModalDescription>Publish an announcement to all tenants.</ModalDescription>
+          <ModalTitle>{notice ? 'Edit notice' : 'New notice'}</ModalTitle>
+          <ModalDescription>
+            {notice
+              ? 'Changes are visible to tenants straight away.'
+              : 'Publish an announcement to all tenants.'}
+          </ModalDescription>
         </ModalHeader>
         <form className="space-y-4" onSubmit={handleSubmit((d) => mutation.mutate(d))} noValidate>
           <FormField label="Title" htmlFor="title" required error={errors.title?.message}>
@@ -234,7 +280,7 @@ function NoticeFormModal({
               Cancel
             </Button>
             <Button type="submit" loading={mutation.isPending}>
-              Publish
+              {notice ? 'Save changes' : 'Publish'}
             </Button>
           </ModalFooter>
         </form>

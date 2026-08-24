@@ -1,8 +1,8 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { CheckCircle2, FileStack, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { CheckCircle2, FileStack, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -37,7 +37,7 @@ import {
   TableWrapper,
 } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { createBill, deleteBill, generateRent, markBillPaid } from '@/features/admin/api'
+import { createBill, deleteBill, generateRent, markBillPaid, updateBill } from '@/features/admin/api'
 import { adminKeys, useBills, useTenantOptions } from '@/features/admin/queries'
 import { billSchema, type BillInput } from '@/features/admin/schemas'
 import type { BillRow } from '@/features/admin/types'
@@ -58,6 +58,7 @@ export function AdminBillingPage() {
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
   const [payTarget, setPayTarget] = useState<BillRow | null>(null)
+  const [editTarget, setEditTarget] = useState<BillRow | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<BillRow | null>(null)
 
   const invalidate = () => {
@@ -216,9 +217,23 @@ export function AdminBillingPage() {
                                   <TableCell className="text-right">
                                     <div className="flex justify-end gap-1">
                                       {b.status !== 'paid' && (
-                                        <Button variant="outline" size="sm" onClick={() => setPayTarget(b)}>
-                                          Mark paid
-                                        </Button>
+                                        <>
+                                          <Button variant="outline" size="sm" onClick={() => setPayTarget(b)}>
+                                            Mark paid
+                                          </Button>
+                                          <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="size-8"
+                                            aria-label="Edit bill"
+                                            onClick={() => {
+                                              setEditTarget(b)
+                                              setCreateOpen(true)
+                                            }}
+                                          >
+                                            <Pencil className="size-4" />
+                                          </Button>
+                                        </>
                                       )}
                                       <Button
                                         variant="ghost"
@@ -246,7 +261,14 @@ export function AdminBillingPage() {
         </div>
       )}
 
-      <CreateBillModal open={createOpen} onOpenChange={setCreateOpen} />
+      <BillFormModal
+        bill={editTarget}
+        open={createOpen}
+        onOpenChange={(o) => {
+          setCreateOpen(o)
+          if (!o) setEditTarget(null)
+        }}
+      />
       <MarkPaidModal bill={payTarget} onClose={() => setPayTarget(null)} onDone={invalidate} />
       <ConfirmDeleteModal
         open={!!deleteTarget}
@@ -329,10 +351,13 @@ function MarkPaidModal({
   )
 }
 
-function CreateBillModal({
+/** Raise a charge, or correct one that hasn't been paid yet — pass `bill` to edit. */
+function BillFormModal({
+  bill,
   open,
   onOpenChange,
 }: {
+  bill?: BillRow | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -350,13 +375,28 @@ function CreateBillModal({
     defaultValues: { type: 'rent', period: defaultPeriod(), dueDate: defaultDueDate() },
   })
 
+  useEffect(() => {
+    if (!open) return
+    reset(
+      bill
+        ? {
+            tenantId: bill.tenantId,
+            type: bill.type,
+            period: bill.period,
+            amount: bill.amount,
+            dueDate: bill.dueDate.slice(0, 10),
+          }
+        : { type: 'rent', period: defaultPeriod(), dueDate: defaultDueDate() }
+    )
+  }, [open, bill, reset])
+
   const mutation = useMutation({
-    mutationFn: createBill,
+    mutationFn: (input: BillInput) => (bill ? updateBill(bill.id, input) : createBill(input)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.bills() })
       queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() })
       queryClient.invalidateQueries({ queryKey: adminKeys.tenants() })
-      toast.success('Bill created.')
+      toast.success(bill ? 'Bill updated.' : 'Bill created.')
       reset({ type: 'rent', period: defaultPeriod(), dueDate: defaultDueDate() })
       onOpenChange(false)
     },
@@ -369,8 +409,12 @@ function CreateBillModal({
     <Modal open={open} onOpenChange={onOpenChange}>
       <ModalContent>
         <ModalHeader>
-          <ModalTitle>Create bill</ModalTitle>
-          <ModalDescription>Raise a charge against a tenant.</ModalDescription>
+          <ModalTitle>{bill ? 'Edit bill' : 'Create bill'}</ModalTitle>
+          <ModalDescription>
+            {bill
+              ? 'Correct this charge. Bills already paid can’t be edited.'
+              : 'Raise a charge against a tenant.'}
+          </ModalDescription>
         </ModalHeader>
         <form className="space-y-4" onSubmit={handleSubmit((d) => mutation.mutate(d))} noValidate>
           <FormField label="Tenant" required error={errors.tenantId?.message}>
@@ -422,7 +466,7 @@ function CreateBillModal({
               Cancel
             </Button>
             <Button type="submit" loading={mutation.isPending} disabled={tenants.length === 0}>
-              Create bill
+              {bill ? 'Save changes' : 'Create bill'}
             </Button>
           </ModalFooter>
         </form>

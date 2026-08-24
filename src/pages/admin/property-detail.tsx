@@ -44,6 +44,7 @@ import {
   updateUnit,
 } from "@/features/admin/api";
 import { adminKeys, useProperty } from "@/features/admin/queries";
+import { PropertyFormModal } from "./components/property-form-modal";
 import { unitSchema, type UnitInput } from "@/features/admin/schemas";
 import {
   AMENITY_OPTIONS,
@@ -65,6 +66,7 @@ export function AdminPropertyDetailPage() {
     (UnitInput & { id: string }) | null
   >(null);
   const [deletePropOpen, setDeletePropOpen] = useState(false);
+  const [editPropOpen, setEditPropOpen] = useState(false);
   const [unitToDelete, setUnitToDelete] = useState<{
     id: string;
     label: string;
@@ -147,15 +149,25 @@ export function AdminPropertyDetailPage() {
                   {property.data.pincode}
                 </span>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-destructive hover:text-destructive"
-                onClick={() => setDeletePropOpen(true)}
-              >
-                <Trash2 className="size-4" />
-                Delete property
-              </Button>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setEditPropOpen(true)}
+                >
+                  <Pencil className="size-4" />
+                  Edit property
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => setDeletePropOpen(true)}
+                >
+                  <Trash2 className="size-4" />
+                  Delete property
+                </Button>
+              </div>
             </CardContent>
           </Card>
 
@@ -319,6 +331,23 @@ export function AdminPropertyDetailPage() {
             </CardContent>
           </Card>
         </div>
+      )}
+
+      {property.data && (
+        <PropertyFormModal
+          open={editPropOpen}
+          onOpenChange={setEditPropOpen}
+          property={{
+            id,
+            name: property.data.name,
+            type: property.data.type,
+            addressLine: property.data.addressLine,
+            city: property.data.city,
+            state: property.data.state,
+            pincode: property.data.pincode,
+            notes: property.data.notes,
+          }}
+        />
       )}
 
       <UnitFormModal

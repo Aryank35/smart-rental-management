@@ -5,6 +5,7 @@ import { Organization } from '../models/Organization.js'
 import { HttpError } from '../utils/http.js'
 import { signToken } from '../utils/token.js'
 import {
+  accountSchema,
   changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
@@ -82,6 +83,28 @@ export async function forgotPassword(req: Request, res: Response) {
 export async function me(req: Request, res: Response) {
   const user = await User.findById(req.auth!.sub)
   if (!user) throw new HttpError(404, 'User not found.')
+  res.json({ user: toPublicUser(user) })
+}
+
+/** Edit your own account: name, email and phone — all changeable after signup. */
+export async function updateAccount(req: Request, res: Response) {
+  const input = accountSchema.parse(req.body)
+  const user = await User.findById(req.auth!.sub)
+  if (!user) throw new HttpError(404, 'User not found.')
+
+  if (input.email !== user.email) {
+    const taken = await User.findOne({ email: input.email, _id: { $ne: user._id } })
+    if (taken) throw new HttpError(409, 'Another account already uses that email.')
+    user.email = input.email
+  }
+  if (input.phone !== user.phone) {
+    const taken = await User.findOne({ phone: input.phone, _id: { $ne: user._id } })
+    if (taken) throw new HttpError(409, 'Another account already uses that phone number.')
+    user.phone = input.phone
+  }
+  user.name = input.name
+  await user.save()
+
   res.json({ user: toPublicUser(user) })
 }
 

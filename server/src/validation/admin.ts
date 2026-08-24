@@ -41,9 +41,15 @@ export const updateUnitSchema = createUnitSchema.partial()
 
 /* ------------------------------- Tenants -------------------------------- */
 
+/** Optional email: blank/missing comes through as undefined so it is left unset. */
+const optionalEmail = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+  z.string().trim().toLowerCase().email().optional()
+)
+
 export const createTenantSchema = z.object({
   name: z.string().trim().min(2).max(60),
-  email: z.string().trim().toLowerCase().email(),
+  email: optionalEmail,
   phone: phoneField,
   password: z.string().min(8),
   unitId: z.string().min(1),
@@ -59,11 +65,19 @@ export const createTenantSchema = z.object({
 
 export const updateTenantSchema = z.object({
   name: z.string().trim().min(2).max(60).optional(),
+  /** '' clears the email; omitted leaves it as-is. */
+  email: z.union([z.literal(''), z.string().trim().toLowerCase().email()]).optional(),
   phone: phoneField.optional(),
   occupation: z.string().trim().max(80).optional(),
   status: z.enum(['active', 'inactive']).optional(),
   monthlyRent: z.coerce.number().min(0).max(10000000).optional(),
+  securityDeposit: z.coerce.number().min(0).max(10000000).optional(),
+  movedInAt: z.coerce.date().optional(),
   agreementEndsAt: z.coerce.date().optional(),
+  /** Transfer the tenant to a different vacant unit. */
+  unitId: z.string().min(1).optional(),
+  /** Reset the tenant's login password. */
+  password: z.string().min(8).optional(),
 })
 
 /* -------------------------------- Bills --------------------------------- */
@@ -74,6 +88,15 @@ export const createBillSchema = z.object({
   period: z.string().trim().min(3).max(30),
   amount: z.coerce.number().min(0).max(10000000),
   dueDate: z.coerce.date(),
+})
+
+/** Correct a bill after the fact. Only unpaid bills may be edited. */
+export const updateBillSchema = z.object({
+  tenantId: z.string().min(1).optional(),
+  type: z.enum(['rent', 'electricity', 'water', 'penalty']).optional(),
+  period: z.string().trim().min(3).max(30).optional(),
+  amount: z.coerce.number().min(0).max(10000000).optional(),
+  dueDate: z.coerce.date().optional(),
 })
 
 export const markPaidSchema = z.object({
@@ -203,6 +226,14 @@ export const createDocumentSchema = z.object({
   dataUrl: z.string().min(1),
   sizeBytes: z.coerce.number().min(0).default(0),
   audience: z.enum(['all', 'tenant']).default('all'),
+  tenantId: z.string().nullable().optional(),
+})
+
+/** File contents stay put — only the metadata around them is editable. */
+export const updateDocumentSchema = z.object({
+  title: z.string().trim().min(2).max(120).optional(),
+  category: z.enum(['agreement', 'receipt', 'id-proof', 'notice', 'other']).optional(),
+  audience: z.enum(['all', 'tenant']).optional(),
   tenantId: z.string().nullable().optional(),
 })
 

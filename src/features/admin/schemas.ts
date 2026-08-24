@@ -33,7 +33,8 @@ export type UnitInput = z.infer<typeof unitSchema>
 
 export const tenantSchema = z.object({
   name: z.string().trim().min(2, 'Name is required').max(60),
-  email: z.string().trim().email('Enter a valid email'),
+  /** Optional — the admin can add it later from the tenant's details. */
+  email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
   phone,
   password: z
     .string()
@@ -46,6 +47,46 @@ export const tenantSchema = z.object({
   occupation: z.string().trim().max(80).optional(),
 })
 export type TenantInput = z.infer<typeof tenantSchema>
+
+/**
+ * Everything about an onboarded tenant that the admin can still change:
+ * contact details, the unit they occupy, the money, the dates, and their
+ * login password. Leave the password blank to keep the current one.
+ */
+export const tenantUpdateSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Name is required').max(60),
+    email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
+    phone,
+    occupation: z.string().trim().max(80).optional().or(z.literal('')),
+    /** Blank only for the odd tenancy with no unit attached; never cleared here. */
+    unitId: z.string().optional(),
+    monthlyRent: z.coerce.number().min(0, 'Rent is required').max(10000000),
+    securityDeposit: z.coerce.number().min(0).max(10000000),
+    movedInAt: z.string().min(1, 'Move-in date is required'),
+    agreementEndsAt: z.string().min(1, 'Agreement end date is required'),
+    password: z.string().optional().or(z.literal('')),
+  })
+  .superRefine((d, ctx) => {
+    if (new Date(d.agreementEndsAt) <= new Date(d.movedInAt)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['agreementEndsAt'],
+        message: 'Must be after the move-in date',
+      })
+    }
+    if (!d.password) return
+    if (d.password.length < 8) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['password'], message: 'At least 8 characters' })
+    } else if (!/[A-Za-z]/.test(d.password) || !/\d/.test(d.password)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['password'],
+        message: 'Include a letter and a number',
+      })
+    }
+  })
+export type TenantUpdateInput = z.infer<typeof tenantUpdateSchema>
 
 export const billSchema = z.object({
   tenantId: z.string().min(1, 'Select a tenant'),
@@ -63,6 +104,14 @@ export const noticeSchema = z.object({
   body: z.string().trim().max(4000).optional(),
 })
 export type NoticeInput = z.infer<typeof noticeSchema>
+
+/** The signed-in admin's own login details. */
+export const accountSchema = z.object({
+  name: z.string().trim().min(2, 'Name is required').max(80),
+  email: z.string().trim().email('Enter a valid email'),
+  phone,
+})
+export type AccountInput = z.infer<typeof accountSchema>
 
 export const settingsSchema = z.object({
   name: z.string().trim().min(2, 'Name is required').max(80),

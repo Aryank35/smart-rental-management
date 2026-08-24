@@ -38,9 +38,11 @@ import {
   offboardTenant,
   restoreTenant,
   tenantOptions,
+  updateBill,
   updateCollection,
   updateCollectionEntry,
   updateComplaint,
+  updateDocument,
   updateNotice,
   updateProperty,
   updateSettings,
@@ -87,6 +89,7 @@ adminRouter.delete('/staff/:id', asyncHandler(deleteStaff))
 adminRouter.get('/bills', asyncHandler(listBills))
 adminRouter.post('/bills', asyncHandler(createBill))
 adminRouter.post('/bills/generate-rent', asyncHandler(generateRent))
+adminRouter.patch('/bills/:id', asyncHandler(updateBill))
 adminRouter.post('/bills/:id/mark-paid', asyncHandler(markBillPaid))
 adminRouter.delete('/bills/:id', asyncHandler(deleteBill))
 adminRouter.get('/payments', asyncHandler(listPayments))
@@ -115,6 +118,7 @@ adminRouter.delete('/collections/:id/entries/:entryId', asyncHandler(deleteColle
 adminRouter.get('/documents', asyncHandler(listDocuments))
 adminRouter.post('/documents', asyncHandler(createDocument))
 adminRouter.get('/documents/:id/download', asyncHandler(downloadDocument))
+adminRouter.patch('/documents/:id', asyncHandler(updateDocument))
 adminRouter.delete('/documents/:id', asyncHandler(deleteDocument))
 
 // Settings

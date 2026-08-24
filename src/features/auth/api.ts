@@ -42,6 +42,16 @@ export async function completeProfile(
   return user
 }
 
+/** Update your own login details (name, email, phone). */
+export async function updateAccount(input: {
+  name: string
+  email: string
+  phone: string
+}): Promise<User> {
+  const { user } = await api.put<{ user: User }>('/auth/account', input)
+  return user
+}
+
 export async function getMe(): Promise<User> {
   const { user } = await api.get<{ user: User }>('/auth/me')
   return user

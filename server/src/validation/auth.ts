@@ -32,6 +32,13 @@ export const forgotPasswordSchema = z.object({
   email: z.string().trim().email(),
 })
 
+/** The signed-in user's own login details. */
+export const accountSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  email: z.string().trim().toLowerCase().email(),
+  phone: phoneField,
+})
+
 export const profileSchema = z.object({
   occupation: z.string().trim().min(2),
   emergencyName: z.string().trim().min(2),

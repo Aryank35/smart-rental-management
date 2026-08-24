@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Download, FileText, Search, Trash2, Upload } from 'lucide-react'
+import { Download, FileText, Pencil, Search, Trash2, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -34,8 +34,14 @@ import {
   TableRow,
   TableWrapper,
 } from '@/components/ui/table'
-import { createDocument, deleteDocument, downloadAdminDocument } from '@/features/admin/api'
+import {
+  createDocument,
+  deleteDocument,
+  downloadAdminDocument,
+  updateDocument,
+} from '@/features/admin/api'
 import { adminKeys, useAdminDocuments, useTenantOptions } from '@/features/admin/queries'
+import type { AdminDocument } from '@/features/admin/types'
 import { documentCategoryLabels, formatBytes } from '@/features/admin/utils'
 import { toast } from '@/hooks/use-toast'
 import { formatDate } from '@/lib/utils'
@@ -59,6 +65,7 @@ export function AdminDocumentsPage() {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [toDelete, setToDelete] = useState<{ id: string; title: string } | null>(null)
+  const [toEdit, setToEdit] = useState<AdminDocument | null>(null)
 
   const remove = useMutation({
     mutationFn: (id: string) => deleteDocument(id),
@@ -167,6 +174,15 @@ export function AdminDocumentsPage() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            className="size-8"
+                            aria-label="Edit"
+                            onClick={() => setToEdit(d)}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
                             className="size-8 text-destructive hover:text-destructive"
                             aria-label="Delete"
                             onClick={() => setToDelete({ id: d.id, title: d.title })}
@@ -187,6 +203,7 @@ export function AdminDocumentsPage() {
       )}
 
       <UploadModal open={open} onOpenChange={setOpen} />
+      <EditDocumentModal doc={toEdit} onClose={() => setToEdit(null)} />
       <ConfirmDeleteModal
         open={!!toDelete}
         onOpenChange={(o) => !o && setToDelete(null)}
@@ -197,6 +214,127 @@ export function AdminDocumentsPage() {
         actionLabel="Delete document"
       />
     </PageContainer>
+  )
+}
+
+/** Rename a document, re-file it, or change who it is shared with. */
+function EditDocumentModal({
+  doc,
+  onClose,
+}: {
+  doc: AdminDocument | null
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const tenantOptions = useTenantOptions()
+  const [title, setTitle] = useState('')
+  const [category, setCategory] = useState('other')
+  const [audience, setAudience] = useState<'all' | 'tenant'>('all')
+  const [tenantId, setTenantId] = useState('')
+
+  useEffect(() => {
+    if (!doc) return
+    setTitle(doc.title)
+    setCategory(doc.category)
+    setAudience(doc.audience)
+    setTenantId(doc.tenantId ?? '')
+  }, [doc])
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      updateDocument(doc!.id, {
+        title: title.trim(),
+        category,
+        audience,
+        tenantId: audience === 'tenant' ? tenantId : null,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminKeys.documents() })
+      toast.success('Document updated.')
+      onClose()
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+
+  const canSubmit =
+    title.trim().length >= 2 && (audience === 'all' || (audience === 'tenant' && !!tenantId))
+  const tenants = tenantOptions.data ?? []
+
+  return (
+    <Modal open={!!doc} onOpenChange={(o) => !o && onClose()}>
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>Edit document</ModalTitle>
+          <ModalDescription>
+            {doc?.fileName} — the file itself stays as uploaded.
+          </ModalDescription>
+        </ModalHeader>
+        <div className="space-y-4">
+          <FormField label="Title" htmlFor="doc-edit-title" required>
+            <Input
+              id="doc-edit-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Rental agreement"
+            />
+          </FormField>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Category">
+              <Select value={category} onValueChange={setCategory}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(documentCategoryLabels).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField label="Share with">
+              <Select value={audience} onValueChange={(v) => setAudience(v as 'all' | 'tenant')}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All tenants</SelectItem>
+                  <SelectItem value="tenant">A specific tenant</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
+          </div>
+
+          {audience === 'tenant' && (
+            <FormField label="Tenant" required>
+              <Select value={tenantId} onValueChange={setTenantId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a tenant" />
+                </SelectTrigger>
+                <SelectContent>
+                  {tenants.map((t) => (
+                    <SelectItem key={t.userId} value={t.userId}>
+                      {t.name} — {t.propertyName} · {t.roomNumber}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+          )}
+
+          <ModalFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>
+              Cancel
+            </Button>
+            <Button onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={!canSubmit}>
+              Save changes
+            </Button>
+          </ModalFooter>
+        </div>
+      </ModalContent>
+    </Modal>
   )
 }
 

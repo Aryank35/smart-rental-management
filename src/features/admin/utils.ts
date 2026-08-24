@@ -95,6 +95,7 @@ export const AMENITY_OPTIONS = [
   'Refrigerator',
   'Washing Machine',
   'CCTV',
+  'Hall',
 ] as const
 
 /** Group rows into [key, rows] pairs, preserving first-seen order. */

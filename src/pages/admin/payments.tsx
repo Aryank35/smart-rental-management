@@ -1,8 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { IndianRupee, Receipt, Search, TrendingUp } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { IndianRupee, Pencil, Receipt, Search, TrendingUp } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -11,6 +14,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Modal,
+  ModalContent,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from '@/components/ui/modal'
 import { PageContainer } from '@/components/layout/page-container'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -22,8 +33,11 @@ import {
   TableRow,
   TableWrapper,
 } from '@/components/ui/table'
-import { usePayments } from '@/features/admin/queries'
+import { markBillPaid } from '@/features/admin/api'
+import { adminKeys, usePayments } from '@/features/admin/queries'
+import type { PaymentRow } from '@/features/admin/types'
 import { billTypeLabels, groupBy } from '@/features/admin/utils'
+import { toast } from '@/hooks/use-toast'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { ErrorState, StatCard } from './components/admin-ui'
 
@@ -37,6 +51,7 @@ export function AdminPaymentsPage() {
   const [tenant, setTenant] = useState(ALL)
   const [type, setType] = useState(ALL)
   const [method, setMethod] = useState(ALL)
+  const [toEdit, setToEdit] = useState<PaymentRow | null>(null)
 
   const rows = payments.data ?? []
 
@@ -136,6 +151,7 @@ export function AdminPaymentsPage() {
                             <TableHead className="hidden lg:table-cell">Date</TableHead>
                             <TableHead className="hidden xl:table-cell">Receipt</TableHead>
                             <TableHead className="text-right">Amount</TableHead>
+                            <TableHead className="text-right">Edit</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -159,6 +175,17 @@ export function AdminPaymentsPage() {
                                     <TableCell className="text-right font-medium tabular-nums">
                                       {formatCurrency(p.amount)}
                                     </TableCell>
+                                    <TableCell className="text-right">
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="size-8"
+                                        aria-label="Edit payment"
+                                        onClick={() => setToEdit(p)}
+                                      >
+                                        <Pencil className="size-4" />
+                                      </Button>
+                                    </TableCell>
                                   </TableRow>
                                 ))}
                               </GroupRows>
@@ -174,7 +201,87 @@ export function AdminPaymentsPage() {
           )}
         </div>
       )}
+
+      <EditPaymentModal payment={toEdit} onClose={() => setToEdit(null)} />
     </PageContainer>
+  )
+}
+
+/** Correct how or when a payment was recorded. */
+function EditPaymentModal({
+  payment,
+  onClose,
+}: {
+  payment: PaymentRow | null
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [method, setMethod] = useState('Cash')
+  const [paidOn, setPaidOn] = useState('')
+
+  useEffect(() => {
+    if (!payment) return
+    setMethod(payment.method)
+    setPaidOn(payment.paidOn.slice(0, 10))
+  }, [payment])
+
+  const mutation = useMutation({
+    mutationFn: () => markBillPaid(payment!.id, method, paidOn),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminKeys.payments() })
+      queryClient.invalidateQueries({ queryKey: adminKeys.bills() })
+      queryClient.invalidateQueries({ queryKey: adminKeys.dashboard() })
+      toast.success('Payment updated.')
+      onClose()
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+
+  return (
+    <Modal open={!!payment} onOpenChange={(o) => !o && onClose()}>
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>Edit payment</ModalTitle>
+          <ModalDescription>
+            {payment ? `${payment.tenantName} · ${payment.period} · ${payment.receiptNo}` : ''}
+          </ModalDescription>
+        </ModalHeader>
+        <div className="space-y-4">
+          <FormField label="Method">
+            <Select value={method} onValueChange={setMethod}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {METHODS.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {m}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+
+          <FormField label="Paid on" htmlFor="paid-on">
+            <Input
+              id="paid-on"
+              type="date"
+              value={paidOn}
+              onChange={(e) => setPaidOn(e.target.value)}
+            />
+          </FormField>
+
+          <ModalFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>
+              Cancel
+            </Button>
+            <Button onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={!paidOn}>
+              Save changes
+            </Button>
+          </ModalFooter>
+        </div>
+      </ModalContent>
+    </Modal>
   )
 }
 
@@ -193,7 +300,7 @@ export function GroupRows({
   return (
     <>
       <TableRow className="bg-muted/50 hover:bg-muted/50">
-        <TableCell colSpan={6} className="py-2">
+        <TableCell colSpan={7} className="py-2">
           <div className="flex items-center justify-between">
             <span className="font-semibold">
               {name} <span className="font-normal text-muted-foreground">· {count}</span>

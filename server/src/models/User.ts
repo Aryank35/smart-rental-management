@@ -12,7 +12,8 @@ const emergencyContactSchema = new Schema(
 const userSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    /** Optional — tenants may be onboarded without one and add it later. */
+    email: { type: String, lowercase: true, trim: true },
     phone: { type: String, required: true, unique: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ['tenant', 'admin'], default: 'tenant' },
@@ -28,6 +29,15 @@ const userSchema = new Schema(
   { timestamps: true }
 )
 
+/**
+ * Unique only among users that actually have an email — a partial index lets
+ * any number of users leave it unset.
+ */
+userSchema.index(
+  { email: 1 },
+  { unique: true, partialFilterExpression: { email: { $type: 'string' } } }
+)
+
 export type UserDoc = InferSchemaType<typeof userSchema> & { _id: Types.ObjectId }
 
 export const User = model('User', userSchema)
@@ -37,7 +47,7 @@ export function toPublicUser(user: UserDoc) {
   return {
     id: user._id.toString(),
     name: user.name,
-    email: user.email,
+    email: user.email ?? '',
     phone: user.phone,
     role: user.role,
     orgId: user.org ? user.org.toString() : undefined,

@@ -26,8 +26,10 @@ import {
   offboardSchema,
   participantSchema,
   recordEntrySchema,
+  updateBillSchema,
   updateCollectionSchema,
   updateComplaintSchema,
+  updateDocumentSchema,
   updateNoticeSchema,
   updatePropertySchema,
   updateSettingsSchema,
@@ -333,7 +335,9 @@ export async function createTenant(req: Request, res: Response) {
   if (!unit) throw new HttpError(404, 'Unit not found.')
   if (unit.status === 'occupied') throw new HttpError(409, 'That unit is already occupied.')
 
-  const dupe = await User.findOne({ $or: [{ email: input.email }, { phone: input.phone }] })
+  const dupe = await User.findOne({
+    $or: input.email ? [{ email: input.email }, { phone: input.phone }] : [{ phone: input.phone }],
+  })
   if (dupe) throw new HttpError(409, 'A user with this email or phone already exists.')
 
   const property = await Property.findById(unit.property).select('name')
@@ -420,6 +424,7 @@ export async function getTenant(req: Request, res: Response) {
     status: user?.status ?? 'active',
     occupation: user?.occupation ?? null,
     emergencyContact: user?.emergencyContact ?? null,
+    unitId: tenancy.unit ? tenancy.unit.toString() : null,
     propertyName: tenancy.propertyName,
     roomNumber: tenancy.roomNumber,
     floor: tenancy.floor,
@@ -462,26 +467,95 @@ export async function getTenant(req: Request, res: Response) {
   })
 }
 
+/**
+ * Edit anything about an onboarded tenant. Every check runs before the first
+ * write, so a rejected edit never leaves the tenancy half-updated.
+ */
 export async function updateTenant(req: Request, res: Response) {
   const org = orgId(req)
   const input = updateTenantSchema.parse(req.body)
   const tenancy = await Tenancy.findOne({ _id: req.params.id, org })
   if (!tenancy) throw new HttpError(404, 'Tenant not found.')
+  const user = await User.findById(tenancy.user)
+  if (!user) throw new HttpError(404, 'Tenant login not found.')
+
+  /* ---- validate ---- */
+
+  const movedInAt = input.movedInAt ?? tenancy.movedInAt
+  const agreementEndsAt = input.agreementEndsAt ?? tenancy.agreementEndsAt
+  if (agreementEndsAt.getTime() <= movedInAt.getTime()) {
+    throw new HttpError(400, 'The agreement must end after the move-in date.')
+  }
+
+  const movingUnit = !!input.unitId && input.unitId !== tenancy.unit?.toString()
+  let nextUnit = null
+  let nextProperty = null
+  if (movingUnit) {
+    if (tenancy.occupancy === 'vacated') {
+      throw new HttpError(409, 'Restore this tenant before assigning them a unit.')
+    }
+    nextUnit = await Unit.findOne({ _id: input.unitId, org })
+    if (!nextUnit) throw new HttpError(404, 'Unit not found.')
+    if (
+      nextUnit.status === 'occupied' &&
+      nextUnit.currentTenancy?.toString() !== tenancy._id.toString()
+    ) {
+      throw new HttpError(409, 'That unit is already occupied.')
+    }
+    nextProperty = await Property.findOne({ _id: nextUnit.property, org }).select('name')
+  }
+
+  if (input.phone && input.phone !== user.phone) {
+    const taken = await User.findOne({ phone: input.phone, _id: { $ne: user._id } })
+    if (taken) throw new HttpError(409, 'Another user already uses that phone number.')
+  }
+  if (input.email) {
+    const taken = await User.findOne({ email: input.email, _id: { $ne: user._id } })
+    if (taken) throw new HttpError(409, 'Another user already uses that email.')
+  }
+
+  /* ---- apply ---- */
+
+  // Transfer: free the old unit, take the new one, and refresh the fields the
+  // tenancy denormalizes from it.
+  if (nextUnit) {
+    if (tenancy.unit) {
+      await Unit.updateOne(
+        { _id: tenancy.unit, org },
+        { $set: { status: 'vacant', currentTenancy: null } }
+      )
+    }
+    nextUnit.status = 'occupied'
+    nextUnit.currentTenancy = tenancy._id
+    await nextUnit.save()
+
+    tenancy.unit = nextUnit._id
+    tenancy.property = nextUnit.property
+    tenancy.propertyName = nextProperty?.name ?? tenancy.propertyName
+    tenancy.roomNumber = nextUnit.label
+    tenancy.floor = nextUnit.floor
+    tenancy.furnished = nextUnit.furnished
+    tenancy.amenities = nextUnit.amenities ?? []
+  }
 
   if (input.monthlyRent !== undefined) tenancy.monthlyRent = input.monthlyRent
-  if (input.agreementEndsAt) tenancy.agreementEndsAt = input.agreementEndsAt
+  if (input.securityDeposit !== undefined) tenancy.securityDeposit = input.securityDeposit
+  tenancy.movedInAt = movedInAt
+  tenancy.agreementEndsAt = agreementEndsAt
   await tenancy.save()
 
-  if (input.name || input.phone || input.occupation || input.status) {
-    const user = await User.findById(tenancy.user)
-    if (user) {
-      if (input.name) user.name = input.name
-      if (input.phone) user.phone = input.phone
-      if (input.occupation !== undefined) user.occupation = input.occupation
-      if (input.status) user.status = input.status
-      await user.save()
-    }
+  if (input.name) user.name = input.name
+  if (input.phone) user.phone = input.phone
+  if (input.email !== undefined) {
+    // '' removes the email — the tenant then signs in with their phone.
+    if (input.email) user.email = input.email
+    else user.set('email', undefined)
   }
+  if (input.occupation !== undefined) user.occupation = input.occupation
+  if (input.status) user.status = input.status
+  if (input.password) user.passwordHash = await bcrypt.hash(input.password, 10)
+  await user.save()
+
   res.json({ id: tenancy._id.toString() })
 }
 
@@ -631,6 +705,29 @@ export async function markBillPaid(req: Request, res: Response) {
   bill.status = 'paid'
   bill.paidOn = input.paidOn ?? new Date()
   bill.method = input.method
+  await bill.save()
+  res.json({ id: bill._id.toString() })
+}
+
+/** Correct a mistaken bill. Paid bills are locked — delete and re-issue instead. */
+export async function updateBill(req: Request, res: Response) {
+  const org = orgId(req)
+  const input = updateBillSchema.parse(req.body)
+  const bill = await Bill.findOne({ _id: req.params.id, org })
+  if (!bill) throw new HttpError(404, 'Bill not found.')
+  if (bill.paidOn || bill.status === 'paid') {
+    throw new HttpError(409, 'A paid bill cannot be edited.')
+  }
+
+  if (input.tenantId && input.tenantId !== bill.user.toString()) {
+    const tenancy = await Tenancy.findOne({ user: input.tenantId, org })
+    if (!tenancy) throw new HttpError(404, 'Tenant not found in your organization.')
+    bill.user = tenancy.user
+  }
+  if (input.type) bill.type = input.type
+  if (input.period) bill.period = input.period
+  if (input.amount !== undefined) bill.amount = input.amount
+  if (input.dueDate) bill.dueDate = input.dueDate
   await bill.save()
   res.json({ id: bill._id.toString() })
 }
@@ -815,6 +912,26 @@ export async function downloadDocument(req: Request, res: Response) {
   const doc = await DocumentModel.findOne({ _id: req.params.id, org }).select('+dataUrl')
   if (!doc) throw new HttpError(404, 'Document not found.')
   res.json({ fileName: doc.fileName, mimeType: doc.mimeType, dataUrl: doc.dataUrl })
+}
+
+/** Edit a document's metadata — the stored file itself stays as uploaded. */
+export async function updateDocument(req: Request, res: Response) {
+  const org = orgId(req)
+  const input = updateDocumentSchema.parse(req.body)
+  const doc = await DocumentModel.findOne({ _id: req.params.id, org })
+  if (!doc) throw new HttpError(404, 'Document not found.')
+
+  if (input.title) doc.title = input.title
+  if (input.category) doc.category = input.category
+  if (input.audience) doc.audience = input.audience
+  if (input.audience === 'tenant' || (doc.audience === 'tenant' && input.tenantId !== undefined)) {
+    const tenantId = input.tenantId ?? (doc.tenant ? doc.tenant.toString() : null)
+    if (!tenantId) throw new HttpError(400, 'Choose a tenant to share this document with.')
+    doc.tenant = tenantId as unknown as typeof doc.tenant
+  }
+  if (input.audience === 'all') doc.tenant = null
+  await doc.save()
+  res.json({ id: doc._id.toString() })
 }
 
 export async function deleteDocument(req: Request, res: Response) {
