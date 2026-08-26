@@ -9,6 +9,7 @@
     "start": "tsx src/index.ts",
     "start:compiled": "node dist/index.js",
     "seed": "tsx src/seed.ts",
+    "reset": "tsx src/reset.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/services/*.test.ts"
   },

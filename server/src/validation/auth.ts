@@ -13,14 +13,15 @@ export const registerSchema = z.object({
   name: z.string().trim().min(2).max(60),
   email: z.string().trim().toLowerCase().email(),
   phone: phoneField,
-  password: z.string().min(8),
+  /** No length or character rules — any non-empty password is accepted. */
+  password: z.string().min(1),
   /** Landlord signup creates an organization with this name. */
   orgName: z.string().trim().min(2).max(80),
 })
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
-  newPassword: z.string().min(8),
+  newPassword: z.string().min(1),
 })
 
 export const loginSchema = z.object({

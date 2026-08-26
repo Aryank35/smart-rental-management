@@ -62,14 +62,17 @@ export const openRunSchema = z.object({
   dueDate: z.coerce.date().optional(),
 })
 
-const tenantReadingSchema = z.object({
-  tenancyId: z.string().min(1),
-  /** Electricity sub-meter reading for the period. */
+/** One of the tenant's sub-meters — they may be responsible for several. */
+const tenantMeterReadingSchema = z.object({
+  meterId: z.string().min(1),
   currentReading: reading.nullable().optional(),
   overrideReason: z.string().trim().max(200).optional(),
-  /** Water sub-meter reading, when water is allocated by sub-meter. */
-  waterCurrentReading: reading.nullable().optional(),
-  waterOverrideReason: z.string().trim().max(200).optional(),
+})
+
+const tenantReadingSchema = z.object({
+  tenancyId: z.string().min(1),
+  /** Every meter assigned to this tenant, electricity and water alike. */
+  meters: z.array(tenantMeterReadingSchema).max(20).optional(),
 })
 
 /** One main meter's figures for the period. */

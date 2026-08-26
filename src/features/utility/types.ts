@@ -54,6 +54,20 @@ export interface BillingIssue {
   tenancyId?: string
 }
 
+/** One sub-meter's contribution to a charge. */
+export interface MeterLine {
+  meterId: string
+  label: string
+  /** The main connection whose rate priced this meter. */
+  connection: string | null
+  connectionId: string | null
+  previousReading: number | null
+  currentReading: number | null
+  consumption: number | null
+  rate: number | null
+  amount: number
+}
+
 export interface BillLine {
   method: ComponentMode
   previousReading: number | null
@@ -63,6 +77,8 @@ export interface BillLine {
   share?: number | null
   amount: number
   details: string
+  /** Present when the charge came from sub-meters — one entry per meter. */
+  meters?: MeterLine[]
 }
 
 export interface TenantPreview {
@@ -171,23 +187,25 @@ export interface BillingRun {
   billCount?: number
 }
 
+/** One sub-meter a tenant is responsible for, as the billing screen edits it. */
+export interface RunTenantMeter {
+  meterId: string
+  label: string
+  kind: 'electricity' | 'water'
+  parentMeterId: string | null
+  parentMeterLabel: string | null
+  previousReading: number
+  currentReading: number | null
+  overrideReason: string
+}
+
 export interface RunTenantRow {
   tenancyId: string
   userId: string
   name: string
   roomNumber: string
-  meterId: string | null
-  meterLabel: string | null
-  parentMeterId: string | null
-  parentMeterLabel: string | null
-  previousReading: number | null
-  currentReading: number | null
-  overrideReason: string
-  waterMeterId: string | null
-  waterMeterLabel: string | null
-  waterPreviousReading: number | null
-  waterCurrentReading: number | null
-  waterOverrideReason: string
+  /** Every meter assigned to this tenant — they are billed for all of them. */
+  meters: RunTenantMeter[]
 }
 
 export interface MainMeterRow {

@@ -80,6 +80,7 @@ Think of it as: **Property** (a building) → contains **Units** (rooms/flats yo
 ### Onboard a new tenant
 1. Sidebar → **Tenants** → **Add tenant**.
 2. Enter their name, email, phone, and a **temporary password** (share this with them).
+   Any password is accepted — there are no length or character rules.
 3. Pick a **vacant unit** to assign them to. (Rent defaults to the unit's rent — you can
    override it.) Set the agreement length in months.
    - Optionally record their **electricity sub-meter** number and its **initial reading**.
@@ -155,9 +156,12 @@ Sidebar → **Utilities**. Pick the property you are billing, then work in two t
    several), and one **sub-meter** per unit with its initial reading. The column
    *Next previous* shows the reading the next bill will start from; it advances by itself
    when you finalize a period.
-   - On a sub-meter you can set **Fed by which connection**. Tenants tied to a connection
-     are charged that connection's own rate; untied tenants pay the blended property rate
-     (every bill added up, divided by every unit).
+   - On a sub-meter, set **Fed by which connection** — its units are billed at that
+     connection's rate. With one connection it is implied; with several it is required.
+   - A unit can have **more than one sub-meter** (a room and a shop, say). The tenant is
+     billed for all of them, each at the rate of the connection feeding it.
+   - **Common** meters (lift, pump, corridor lighting — any number of them) are the ones
+     divided equally across every tenant.
 
 ### Monthly billing
 1. Choose the **period** and click **Start billing for this month**. This opens a *draft* —
@@ -165,7 +169,9 @@ Sidebar → **Utilities**. Pick the property you are billing, then work in two t
 2. Enter each connection's **current reading** and the **amount on its bill** — one row
    per main meter. Units and that connection's rate per unit are calculated for you, along
    with the blended rate across all connections.
-3. Enter each tenant's **current reading**. Previous readings are filled in automatically.
+3. Enter the **current reading** for each meter. Tenants with several meters get a row
+   each, showing the connection, the rate and the amount per meter. Previous readings are
+   filled in automatically.
 4. Enter the **water** and **common** figures if your configuration uses them.
 5. Units, rates, each tenant's amount and the totals **update by themselves** a moment
    after you stop typing — there is no recalculate button to press. As you enter sub-meter

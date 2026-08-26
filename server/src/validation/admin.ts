@@ -51,7 +51,8 @@ export const createTenantSchema = z.object({
   name: z.string().trim().min(2).max(60),
   email: optionalEmail,
   phone: phoneField,
-  password: z.string().min(8),
+  /** No length or character rules — any non-empty password is accepted. */
+  password: z.string().min(1),
   unitId: z.string().min(1),
   moveInDate: z.coerce.date().optional(),
   agreementMonths: z.coerce.number().int().min(1).max(120).default(11),
@@ -90,7 +91,7 @@ export const updateTenantSchema = z.object({
   /** Transfer the tenant to a different vacant unit. */
   unitId: z.string().min(1).optional(),
   /** Reset the tenant's login password. */
-  password: z.string().min(8).optional(),
+  password: z.string().min(1).optional(),
 })
 
 /* -------------------------------- Bills --------------------------------- */

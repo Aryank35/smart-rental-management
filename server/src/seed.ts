@@ -12,6 +12,12 @@ import { Complaint } from './models/Complaint.js'
 import { Notice } from './models/Notice.js'
 import { Staff } from './models/Staff.js'
 import { Collection } from './models/Collection.js'
+import { DocumentModel } from './models/Document.js'
+import { Meter } from './models/Meter.js'
+import { MeterReading } from './models/MeterReading.js'
+import { UtilityConfig } from './models/UtilityConfig.js'
+import { BillingRun } from './models/BillingRun.js'
+import { UtilityBill } from './models/UtilityBill.js'
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -80,6 +86,14 @@ export async function seedDatabase() {
     Notice.deleteMany({}),
     Staff.deleteMany({}),
     Collection.deleteMany({}),
+    // Utility billing and documents, added after this seed was first written —
+    // leaving them behind orphans meters and bills against deleted properties.
+    DocumentModel.deleteMany({}),
+    Meter.deleteMany({}),
+    MeterReading.deleteMany({}),
+    UtilityConfig.deleteMany({}),
+    BillingRun.deleteMany({}),
+    UtilityBill.deleteMany({}),
   ])
 
   const passwordHash = await bcrypt.hash('TenantFlow@2026', 10)

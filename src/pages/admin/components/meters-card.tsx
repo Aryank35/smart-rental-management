@@ -81,9 +81,10 @@ export function MetersCard({ propertyId }: { propertyId: string }) {
             <Gauge className="size-4" /> Meters
           </CardTitle>
           <CardDescription>
-            Every provider connection (main meter) and each tenant’s sub-meter. A property can
-            have several main meters. Previous readings carry forward automatically — you only ever
-            type the current one.
+            Every provider connection (main meter) and every tenant sub-meter. A property can have
+            several main meters, and a unit can have several sub-meters — the tenant is billed for
+            all of theirs, each at the rate of the connection feeding it. Previous readings carry
+            forward automatically.
           </CardDescription>
         </div>
         <Button
@@ -152,7 +153,7 @@ export function MetersCard({ propertyId }: { propertyId: string }) {
                             ? `Fed by ${
                                 rows.find((r) => r.id === m.parentMeterId)?.label ?? 'a connection'
                               }`
-                            : 'Blended rate'}
+                            : 'Not assigned to a connection'}
                         </p>
                       )}
                     </TableCell>
@@ -281,7 +282,10 @@ function MeterFormModal({
   const units = property.data?.units ?? []
   // Sub-meters can only hang off a main meter of the same utility.
   const mainOptions = (meters.data ?? []).filter((m) => m.scope === 'main' && m.kind === kind)
-  const canSubmit = label.trim().length > 0 && (scope === 'main' || !!unitId)
+  // With several connections the link cannot be guessed, so it is required.
+  const needsParent = scope === 'sub' && mainOptions.length > 1
+  const canSubmit =
+    label.trim().length > 0 && (scope === 'main' || !!unitId) && (!needsParent || !!parentMeterId)
   const baselineLocked = !!meter && meter.lastReading !== null
 
   return (
@@ -362,7 +366,12 @@ function MeterFormModal({
           {scope === 'sub' && mainOptions.length > 0 && (
             <FormField
               label="Fed by which connection"
-              hint="Optional. Tied to a connection, this tenant pays that connection’s rate; otherwise the blended property rate."
+              required={mainOptions.length > 1}
+              hint={
+                mainOptions.length > 1
+                  ? 'Required — this meter’s units are billed at that connection’s rate.'
+                  : 'Billed at this property’s only connection.'
+              }
             >
               <Select
                 value={parentMeterId || NO_PARENT}
@@ -372,7 +381,9 @@ function MeterFormModal({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NO_PARENT}>Not tied — use the blended rate</SelectItem>
+                  {mainOptions.length === 1 && (
+                    <SelectItem value={NO_PARENT}>{mainOptions[0].label} (only connection)</SelectItem>
+                  )}
                   {mainOptions.map((m) => (
                     <SelectItem key={m.id} value={m.id}>
                       {m.label}

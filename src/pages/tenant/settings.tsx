@@ -121,7 +121,7 @@ function PasswordForm() {
         <CardTitle className="flex items-center gap-2 text-base">
           <KeyRound className="size-4" /> Change password
         </CardTitle>
-        <CardDescription>Choose a strong password you don’t use elsewhere.</CardDescription>
+        <CardDescription>Set any password you like — you’ll need it to sign in.</CardDescription>
       </CardHeader>
       <CardContent>
         <form className="space-y-4" onSubmit={handleSubmit((d) => mutation.mutate(d))} noValidate>

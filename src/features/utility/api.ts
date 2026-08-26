@@ -87,10 +87,8 @@ export interface SaveRunPayload {
   common?: { mains?: MainReadingPayload[]; currentReading?: number | null; totalAmount?: number | null }
   tenants?: {
     tenancyId: string
-    currentReading?: number | null
-    overrideReason?: string
-    waterCurrentReading?: number | null
-    waterOverrideReason?: string
+    /** One entry per meter the tenant holds. */
+    meters?: { meterId: string; currentReading?: number | null; overrideReason?: string }[]
   }[]
 }
 

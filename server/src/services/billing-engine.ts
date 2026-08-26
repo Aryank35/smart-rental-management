@@ -49,18 +49,32 @@ export interface MainMeterInput {
   amount?: number | null
 }
 
+/** One sub-meter assigned to a tenant, and the connection that feeds it. */
+export interface TenantMeterInput extends MeterInput {
+  meterId: string
+  label: string
+  /**
+   * The main meter this sub-meter hangs off. Its consumption is priced at that
+   * connection's rate — never a property average.
+   */
+  parentMeterId?: string | null
+}
+
 export interface TenantInput {
   tenancyId: string
   name: string
   roomNumber: string
-  /** Tenant's electricity sub-meter for the period. Omitted if none is fitted. */
-  electricity?: MeterInput
-  /** Tenant's water sub-meter, only used when water allocation is 'submeter'. */
-  water?: MeterInput
   /**
-   * Which main meter this tenant's sub-meter hangs off. With it, the tenant is
-   * charged that connection's rate; without it, the blended property rate.
+   * Every electricity sub-meter assigned to this tenant. A tenant is
+   * responsible for all of them — a shop and a room on separate meters are two
+   * entries here, each billed at its own connection's rate.
    */
+  electricityMeters?: TenantMeterInput[]
+  /** Every water sub-meter assigned to this tenant. */
+  waterMeters?: TenantMeterInput[]
+  /** Convenience for a single unnamed meter (used by tests and legacy callers). */
+  electricity?: MeterInput
+  water?: MeterInput
   parentMeterId?: string | null
 }
 
@@ -99,6 +113,20 @@ export interface Issue {
   tenancyId?: string
 }
 
+/** One sub-meter's contribution to a tenant's charge. */
+export interface MeterLine {
+  meterId: string
+  label: string
+  /** The connection that priced it. */
+  connection: string | null
+  connectionId: string | null
+  previousReading: number | null
+  currentReading: number | null
+  consumption: number | null
+  rate: number | null
+  amount: number
+}
+
 export interface LineResult {
   method: ComponentMode
   previousReading: number | null
@@ -108,6 +136,8 @@ export interface LineResult {
   share?: number | null
   amount: number
   details: string
+  /** Present when the charge came from sub-meters — one entry per meter. */
+  meters?: MeterLine[]
 }
 
 export interface TenantResult {
@@ -540,50 +570,141 @@ export function calculateRun(input: RunInput): RunResult {
     })
   }
 
+  /* ---------------- per-tenant sub-meters ---------------- */
+
+  /** Every sub-meter of one kind assigned to a tenant, in a single shape. */
+  const metersOf = (t: TenantInput, kind: 'electricity' | 'water'): TenantMeterInput[] => {
+    const listed = kind === 'electricity' ? t.electricityMeters : t.waterMeters
+    if (listed && listed.length > 0) return listed
+    const single = kind === 'electricity' ? t.electricity : t.water
+    if (!single) return []
+    // A single unnamed meter still bills the same way.
+    return [{ meterId: '', label: '', parentMeterId: t.parentMeterId ?? null, ...single }]
+  }
+
+  /**
+   * Charge one tenant for the meters assigned to them. Each meter's units are
+   * priced at the rate of the connection feeding it — a sub-meter is always
+   * billed against its own main meter, never a property average. A tenant with
+   * several meters is responsible for all of them.
+   */
+  const chargeMeters = (
+    t: TenantInput,
+    meters: TenantMeterInput[],
+    resolvedMains: ResolvedMain[],
+    ratesFor: Record<string, number>,
+    fallbackRate: number | null,
+    kindLabel: string
+  ): { lines: MeterLine[]; consumption: number | null; amount: number; details: string } => {
+    const onlyMain = resolvedMains.length === 1 ? resolvedMains[0] : null
+    const lines: MeterLine[] = []
+    let total = 0
+    let consumed: number | null = null
+
+    for (const meter of meters) {
+      const who = `${t.name} (${t.roomNumber})`
+      const label = meter.label ? `${who} · ${meter.label}` : who
+      const read = readMeter(meter, { label: `${kindLabel} ${label}`, tenancyId: t.tenancyId, required: true })
+      issues.push(...read.issues)
+
+      // Resolve the connection this meter hangs off. With a single connection
+      // the link is implied; with several it must be stated, or the units
+      // cannot be priced.
+      const parentId = meter.parentMeterId ?? onlyMain?.meterId ?? null
+      const parent = parentId !== null ? resolvedMains.find((m) => m.meterId === parentId) : undefined
+
+      let meterRate: number | null = null
+      if (parentId !== null && ratesFor[parentId] !== undefined) {
+        meterRate = ratesFor[parentId]
+      } else if (onlyMain && resolvedMains.length === 1) {
+        meterRate = onlyMain.rate ?? fallbackRate
+      } else if (parentId === null) {
+        issues.push({
+          level: 'blocking',
+          code: 'meter-unassigned',
+          message:
+            `${kindLabel} ${label}: assign this sub-meter to a main connection — ` +
+            `its units are billed at that connection's rate.`,
+          tenancyId: t.tenancyId,
+        })
+      }
+
+      const consumption = read.consumption
+      if (consumption !== null) consumed = (consumed ?? 0) + consumption
+      const amount = consumption !== null && meterRate !== null ? round2(consumption * meterRate) : 0
+      total += amount
+
+      lines.push({
+        meterId: meter.meterId,
+        label: meter.label || 'Sub-meter',
+        connection: parent?.label ?? null,
+        connectionId: parentId,
+        previousReading: meter.previousReading,
+        currentReading: meter.currentReading,
+        consumption,
+        rate: meterRate,
+        amount,
+      })
+    }
+
+    const details =
+      lines.length === 0
+        ? 'No meter assigned'
+        : lines.length === 1
+          ? lines[0].consumption !== null && lines[0].rate !== null
+            ? `${lines[0].consumption} units × ${money(lines[0].rate)}${
+                lines[0].connection ? ` (${lines[0].connection})` : ''
+              } = ${money(lines[0].amount)}`
+            : 'Awaiting reading'
+          : `${lines.length} meters · ${consumed ?? 0} units = ${money(round2(total))}`
+
+    return { lines, consumption: consumed, amount: round2(total), details }
+  }
+
   /* ---------------- per-tenant electricity ---------------- */
 
   const electricityLines: LineResult[] = tenants.map((t) => {
     if (config.electricity.mode === 'none') return noLine()
 
+    const meters = metersOf(t, 'electricity')
+
     if (config.electricity.mode === 'fixed') {
       const amount = round2(config.electricity.fixedAmount)
+      // Readings are still tracked when they are being recorded.
+      const consumption = meters.reduce<number | null>((sum, m) => {
+        if (m.currentReading === null || m.currentReading === undefined) return sum
+        return (sum ?? 0) + round2(m.currentReading - (m.previousReading ?? 0))
+      }, null)
       return {
         method: 'fixed',
-        previousReading: t.electricity?.previousReading ?? null,
-        currentReading: t.electricity?.currentReading ?? null,
-        consumption:
-          t.electricity?.currentReading != null
-            ? round2((t.electricity.currentReading ?? 0) - (t.electricity.previousReading ?? 0))
-            : null,
+        previousReading: meters.length === 1 ? meters[0].previousReading : null,
+        currentReading: meters.length === 1 ? meters[0].currentReading : null,
+        consumption,
         rate: null,
         amount,
         details: `Fixed monthly charge ${money(amount)}`,
       }
     }
 
-    const label = `${t.name} (${t.roomNumber})`
-    const meter = readMeter(t.electricity, { label, tenancyId: t.tenancyId, required: true })
-    issues.push(...meter.issues)
+    if (meters.length === 0) {
+      issues.push({
+        level: 'blocking',
+        code: 'meter-missing',
+        message: `${t.name} (${t.roomNumber}) has no electricity sub-meter assigned.`,
+        tenancyId: t.tenancyId,
+      })
+    }
 
-    // Tenants fed by a specific connection pay that connection's rate; the rest
-    // pay the blended property rate.
-    const parent = t.parentMeterId ? mains.find((m) => m.meterId === t.parentMeterId) : undefined
-    const tenantRate = (t.parentMeterId ? ratesByMeter[t.parentMeterId] : undefined) ?? rate
-
-    const consumption = meter.consumption
-    const amount =
-      consumption !== null && tenantRate !== null ? round2(consumption * tenantRate) : 0
+    const charged = chargeMeters(t, meters, mains, ratesByMeter, rate, 'Electricity')
     return {
       method: 'metered',
-      previousReading: t.electricity?.previousReading ?? null,
-      currentReading: t.electricity?.currentReading ?? null,
-      consumption,
-      rate: tenantRate,
-      amount,
-      details:
-        consumption !== null && tenantRate !== null
-          ? `${consumption} units × ${money(tenantRate)}${parent ? ` (${parent.label})` : ''} = ${money(amount)}`
-          : 'Awaiting reading',
+      previousReading: charged.lines.length === 1 ? charged.lines[0].previousReading : null,
+      currentReading: charged.lines.length === 1 ? charged.lines[0].currentReading : null,
+      consumption: charged.consumption,
+      rate: charged.lines.length === 1 ? charged.lines[0].rate : null,
+      amount: charged.amount,
+      details: charged.details,
+      meters: charged.lines,
     }
   })
 
@@ -605,21 +726,38 @@ export function calculateRun(input: RunInput): RunResult {
   } else {
     const total = waterTotal ?? 0
     if (config.water.allocation === 'submeter') {
-      const consumptions = tenants.map((t) => {
-        const label = `${t.name} (${t.roomNumber}) water`
-        const meter = readMeter(t.water, { label, tenancyId: t.tenancyId, required: true })
-        issues.push(...meter.issues)
-        return meter.consumption
+      // Each tenant's water meters are read the same way as electricity: their
+      // own consumption, from the connection feeding them.
+      const perTenant = tenants.map((t) => {
+        const meters = metersOf(t, 'water')
+        const read = meters.map((meter) => {
+          const who = `${t.name} (${t.roomNumber})`
+          const label = meter.label ? `${who} · ${meter.label}` : who
+          const result = readMeter(meter, {
+            label: `Water ${label}`,
+            tenancyId: t.tenancyId,
+            required: true,
+          })
+          issues.push(...result.issues)
+          return { meter, consumption: result.consumption }
+        })
+        const consumption = read.reduce<number | null>(
+          (sum, r) => (r.consumption === null ? sum : (sum ?? 0) + r.consumption),
+          null
+        )
+        return { meters: read, consumption }
       })
-      const measured = consumptions.reduce<number>((s, c) => s + (c ?? 0), 0)
-      waterLines = tenants.map((t, i) => {
-        const consumption = consumptions[i]
+
+      const measured = perTenant.reduce<number>((s, r) => s + (r.consumption ?? 0), 0)
+      waterLines = tenants.map((_t, i) => {
+        const { meters, consumption } = perTenant[i]
         const share = measured > 0 && consumption !== null ? consumption / measured : 0
         const amount = round2(total * share)
+        const single = meters.length === 1 ? meters[0] : null
         return {
           method: 'metered' as const,
-          previousReading: t.water?.previousReading ?? null,
-          currentReading: t.water?.currentReading ?? null,
+          previousReading: single?.meter.previousReading ?? null,
+          currentReading: single?.meter.currentReading ?? null,
           consumption,
           share: round2(share * 100),
           amount,
@@ -627,6 +765,17 @@ export function calculateRun(input: RunInput): RunResult {
             consumption !== null && measured > 0
               ? `${consumption} of ${round2(measured)} units — ${round2(share * 100)}% of ${money(total)}`
               : 'Awaiting reading',
+          meters: meters.map((m) => ({
+            meterId: m.meter.meterId,
+            label: m.meter.label || 'Water sub-meter',
+            connection: null,
+            connectionId: m.meter.parentMeterId ?? null,
+            previousReading: m.meter.previousReading,
+            currentReading: m.meter.currentReading,
+            consumption: m.consumption,
+            rate: null,
+            amount: 0,
+          })),
         }
       })
       if (measured <= 0 && tenants.length > 0) {
@@ -692,24 +841,34 @@ export function calculateRun(input: RunInput): RunResult {
     label: string
   ): AllocationSummary => {
     const single = resolvedMains.length === 1
+    const soleMeterId = single ? resolvedMains[0]?.meterId : undefined
     let allocated = 0
     let unattributed = 0
 
     const perMain = new Map<string, number>(resolvedMains.map((m) => [m.meterId, 0]))
-    tenants.forEach((t, i) => {
-      const consumption = lines[i]?.consumption
-      if (consumption === null || consumption === undefined) return
-      allocated += consumption
 
+    // Each sub-meter counts against the connection feeding it, so a tenant with
+    // meters on two connections is split across both.
+    const contributions = lines.flatMap((line, i) =>
+      line.meters && line.meters.length > 0
+        ? line.meters.map((m) => ({
+            consumption: m.consumption,
+            target: m.connectionId ?? soleMeterId,
+          }))
+        : [{ consumption: line.consumption, target: tenants[i]?.parentMeterId ?? soleMeterId }]
+    )
+
+    for (const { consumption, target } of contributions) {
+      if (consumption === null || consumption === undefined) continue
+      allocated += consumption
       // The untracked single connection carries an empty id, so test for
       // presence rather than truthiness.
-      const target = t.parentMeterId ?? (single ? resolvedMains[0]?.meterId : undefined)
       if (target !== undefined && target !== null && perMain.has(target)) {
         perMain.set(target, (perMain.get(target) ?? 0) + consumption)
       } else {
         unattributed += consumption
       }
-    })
+    }
 
     for (const main of resolvedMains) {
       main.allocatedUnits = round2(perMain.get(main.meterId) ?? 0)

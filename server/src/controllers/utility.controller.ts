@@ -295,15 +295,18 @@ export async function createMeter(req: Request, res: Response) {
     if (!input.unitId) throw new HttpError(400, 'Choose the unit this sub-meter serves.')
     const unit = await Unit.findOne({ _id: input.unitId, org, property: property._id })
     if (!unit) throw new HttpError(404, 'Unit not found in this property.')
-    const existing = await Meter.findOne({
+    // A unit may carry several sub-meters of the same utility — a room and a
+    // shop on separate meters, say. The tenant is responsible for all of them.
+    const duplicate = await Meter.findOne({
       org,
       unit: unit._id,
       kind: input.kind,
       scope: 'sub',
       status: 'active',
+      label: input.label,
     })
-    if (existing) {
-      throw new HttpError(409, `That unit already has an active ${input.kind} sub-meter.`)
+    if (duplicate) {
+      throw new HttpError(409, `That unit already has a ${input.kind} sub-meter labelled ${input.label}.`)
     }
   }
   // A property may be fed by several provider connections, so any number of
@@ -399,24 +402,26 @@ export async function deleteMeter(req: Request, res: Response) {
 
 /* ----------------------------- billing runs ---------------------------- */
 
+/** One sub-meter assigned to a tenant, as the billing screen edits it. */
+interface RunTenantMeter {
+  meterId: string
+  label: string
+  kind: 'electricity' | 'water'
+  /** The main connection feeding it — its units are priced at that rate. */
+  parentMeterId: string | null
+  parentMeterLabel: string | null
+  previousReading: number
+  currentReading: number | null
+  overrideReason: string
+}
+
 interface RunTenantRow {
   tenancyId: string
   userId: string
   name: string
   roomNumber: string
-  meterId: string | null
-  meterLabel: string | null
-  /** Which main connection feeds this tenant's sub-meter, if it is tied to one. */
-  parentMeterId: string | null
-  parentMeterLabel: string | null
-  previousReading: number | null
-  currentReading: number | null
-  overrideReason: string
-  waterMeterId: string | null
-  waterMeterLabel: string | null
-  waterPreviousReading: number | null
-  waterCurrentReading: number | null
-  waterOverrideReason: string
+  /** Every meter this tenant is responsible for. */
+  meters: RunTenantMeter[]
 }
 
 /** One main meter's row in the monthly billing screen. */
@@ -490,34 +495,36 @@ async function loadRunContext(run: BillingRunDoc) {
   const mainWater = mainsOf('water')
   const mainCommon = mainsOf('common')
 
-  const subFor = (unitId: string | undefined, kind: 'electricity' | 'water') =>
-    meters.find((m) => m.scope === 'sub' && m.kind === kind && m.unit?.toString() === unitId) ?? null
+  // Every sub-meter fitted to the tenant's unit — a tenant is responsible for
+  // all of them, not just the first one found.
+  const subsFor = (unitId: string | undefined, kind: 'electricity' | 'water') =>
+    meters.filter((m) => m.scope === 'sub' && m.kind === kind && m.unit?.toString() === unitId)
+
+  const labelOfMain = (id?: string | null) =>
+    id ? (meters.find((m) => m._id.toString() === id)?.label ?? null) : null
 
   const tenants: RunTenantRow[] = tenancies.map((t) => {
     const unitId = t.unit?.toString()
-    const eMeter = subFor(unitId, 'electricity')
-    const wMeter = subFor(unitId, 'water')
-    const eSaved = eMeter ? readingByMeter.get(eMeter._id.toString()) : undefined
-    const wSaved = wMeter ? readingByMeter.get(wMeter._id.toString()) : undefined
+    const own = [...subsFor(unitId, 'electricity'), ...subsFor(unitId, 'water')]
     return {
       tenancyId: t._id.toString(),
       userId: t.user.toString(),
       name: nameByUser.get(t.user.toString()) ?? 'Tenant',
       roomNumber: t.roomNumber,
-      meterId: eMeter?._id.toString() ?? null,
-      meterLabel: eMeter?.label ?? null,
-      parentMeterId: eMeter?.parentMeter ? eMeter.parentMeter.toString() : null,
-      parentMeterLabel: eMeter?.parentMeter
-        ? (meters.find((m) => m._id.toString() === eMeter.parentMeter?.toString())?.label ?? null)
-        : null,
-      previousReading: eMeter ? previousFor(eMeter) : null,
-      currentReading: eSaved?.currentReading ?? null,
-      overrideReason: eSaved?.overrideReason ?? '',
-      waterMeterId: wMeter?._id.toString() ?? null,
-      waterMeterLabel: wMeter?.label ?? null,
-      waterPreviousReading: wMeter ? previousFor(wMeter) : null,
-      waterCurrentReading: wSaved?.currentReading ?? null,
-      waterOverrideReason: wSaved?.overrideReason ?? '',
+      meters: own.map((meter): RunTenantMeter => {
+        const saved = readingByMeter.get(meter._id.toString())
+        const parentId = meter.parentMeter ? meter.parentMeter.toString() : null
+        return {
+          meterId: meter._id.toString(),
+          label: meter.label,
+          kind: meter.kind as 'electricity' | 'water',
+          parentMeterId: parentId,
+          parentMeterLabel: labelOfMain(parentId),
+          previousReading: previousFor(meter),
+          currentReading: saved?.currentReading ?? null,
+          overrideReason: saved?.overrideReason ?? '',
+        }
+      }),
     }
   })
 
@@ -547,29 +554,24 @@ function previewRun(run: BillingRunDoc, ctx: RunContext, draft?: SaveRunInput) {
 
   const tenantInputs: TenantInput[] = ctx.tenants.map((t) => {
     const typed = draftTenant(t.tenancyId)
-    const currentReading = pick(typed?.currentReading, t.currentReading)
-    const waterCurrentReading = pick(typed?.waterCurrentReading, t.waterCurrentReading)
+    const toMeterInput = (meter: RunTenantMeter) => {
+      const entry = typed?.meters?.find((m) => m.meterId === meter.meterId)
+      return {
+        meterId: meter.meterId,
+        label: meter.label,
+        parentMeterId: meter.parentMeterId,
+        previousReading: meter.previousReading,
+        currentReading: pick(entry?.currentReading, meter.currentReading),
+        overrideReason: pick(entry?.overrideReason, meter.overrideReason),
+      }
+    }
+
     return {
       tenancyId: t.tenancyId,
       name: t.name,
       roomNumber: t.roomNumber,
-      electricity:
-        t.meterId || currentReading !== null
-          ? {
-              previousReading: t.previousReading,
-              currentReading,
-              overrideReason: pick(typed?.overrideReason, t.overrideReason),
-            }
-          : undefined,
-      water:
-        t.waterMeterId || waterCurrentReading !== null
-          ? {
-              previousReading: t.waterPreviousReading,
-              currentReading: waterCurrentReading,
-              overrideReason: pick(typed?.waterOverrideReason, t.waterOverrideReason),
-            }
-          : undefined,
-      parentMeterId: t.parentMeterId,
+      electricityMeters: t.meters.filter((m) => m.kind === 'electricity').map(toMeterInput),
+      waterMeters: t.meters.filter((m) => m.kind === 'water').map(toMeterInput),
     }
   })
 
@@ -627,23 +629,12 @@ function previewRun(run: BillingRunDoc, ctx: RunContext, draft?: SaveRunInput) {
 
   const result = calculateRun(input)
 
-  // Meter-assignment problems the engine cannot see (it only gets readings).
+  // Assignment gaps the engine cannot see. Missing electricity meters are its
+  // own business (it knows the mode); water sub-metering is checked here.
   const extra: Issue[] = []
-  if (config.electricity.mode === 'metered') {
-    for (const t of ctx.tenants) {
-      if (!t.meterId) {
-        extra.push({
-          level: 'blocking',
-          code: 'meter-missing',
-          message: `${t.name} (${t.roomNumber}) has no electricity sub-meter assigned.`,
-          tenancyId: t.tenancyId,
-        })
-      }
-    }
-  }
   if (config.water.mode === 'metered' && config.water.allocation === 'submeter') {
     for (const t of ctx.tenants) {
-      if (!t.waterMeterId) {
+      if (!t.meters.some((m) => m.kind === 'water')) {
         extra.push({
           level: 'blocking',
           code: 'water-meter-missing',
@@ -992,43 +983,29 @@ export async function saveBillingRun(req: Request, res: Response) {
     }
   }
 
-  /* tenant sub-meter readings */
+  /* tenant sub-meter readings — a tenant may hold several meters */
   for (const entry of input.tenants ?? []) {
     const row = ctx.tenants.find((t) => t.tenancyId === entry.tenancyId)
     if (!row) continue
 
-    if (entry.currentReading !== undefined && row.meterId) {
-      const meter = ctx.meters.find((m) => m._id.toString() === row.meterId)
-      if (meter) {
-        if (entry.currentReading === null) {
-          await MeterReading.deleteOne({ meter: meter._id, period: run.period, status: 'draft' })
-        } else {
-          await upsertReading(run, meter, {
-            previousReading: row.previousReading ?? 0,
-            currentReading: entry.currentReading,
-            overrideReason: entry.overrideReason ?? '',
-            tenancy: new Types.ObjectId(entry.tenancyId),
-            recordedBy: userId,
-          })
-        }
-      }
-    }
+    for (const reading of entry.meters ?? []) {
+      const assigned = row.meters.find((m) => m.meterId === reading.meterId)
+      const meter = ctx.meters.find((m) => m._id.toString() === reading.meterId)
+      if (!assigned || !meter) continue
+      if (reading.currentReading === undefined) continue
 
-    if (entry.waterCurrentReading !== undefined && row.waterMeterId) {
-      const meter = ctx.meters.find((m) => m._id.toString() === row.waterMeterId)
-      if (meter) {
-        if (entry.waterCurrentReading === null) {
-          await MeterReading.deleteOne({ meter: meter._id, period: run.period, status: 'draft' })
-        } else {
-          await upsertReading(run, meter, {
-            previousReading: row.waterPreviousReading ?? 0,
-            currentReading: entry.waterCurrentReading,
-            overrideReason: entry.waterOverrideReason ?? '',
-            tenancy: new Types.ObjectId(entry.tenancyId),
-            recordedBy: userId,
-          })
-        }
+      if (reading.currentReading === null) {
+        await MeterReading.deleteOne({ meter: meter._id, period: run.period, status: 'draft' })
+        continue
       }
+
+      await upsertReading(run, meter, {
+        previousReading: assigned.previousReading ?? 0,
+        currentReading: reading.currentReading,
+        overrideReason: reading.overrideReason ?? '',
+        tenancy: new Types.ObjectId(entry.tenancyId),
+        recordedBy: userId,
+      })
     }
   }
 

@@ -129,7 +129,12 @@ describe('tenant lifecycle', () => {
           roomNumber: '101',
           electricity: { previousReading: 1250, currentReading: 1340 },
         },
-        { tenancyId: 't2', name: 'Priya', roomNumber: '102' },
+        {
+          tenancyId: 't2',
+          name: 'Priya',
+          roomNumber: '102',
+          electricity: { previousReading: 900, currentReading: null },
+        },
       ],
     })
     assert.equal(result.canFinalize, false)

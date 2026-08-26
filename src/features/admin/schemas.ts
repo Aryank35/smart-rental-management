@@ -36,11 +36,8 @@ export const tenantSchema = z.object({
   /** Optional — the admin can add it later from the tenant's details. */
   email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
   phone,
-  password: z
-    .string()
-    .min(8, 'At least 8 characters')
-    .regex(/[A-Za-z]/, 'Include a letter')
-    .regex(/\d/, 'Include a number'),
+  /** Any password is accepted — no length or character rules. */
+  password: z.string().min(1, 'Enter a password'),
   unitId: z.string().min(1, 'Select a unit'),
   monthlyRent: z.coerce.number().min(0).max(10000000).optional(),
   agreementMonths: z.coerce.number().int().min(1).max(120),
@@ -79,16 +76,7 @@ export const tenantUpdateSchema = z
         message: 'Must be after the move-in date',
       })
     }
-    if (!d.password) return
-    if (d.password.length < 8) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['password'], message: 'At least 8 characters' })
-    } else if (!/[A-Za-z]/.test(d.password) || !/\d/.test(d.password)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['password'],
-        message: 'Include a letter and a number',
-      })
-    }
+    // Blank means "keep the current password"; anything else is accepted as-is.
   })
 export type TenantUpdateInput = z.infer<typeof tenantUpdateSchema>
 
@@ -197,11 +185,7 @@ export type GuestParticipantInput = z.infer<typeof guestParticipantSchema>
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Enter your current password'),
-    newPassword: z
-      .string()
-      .min(8, 'At least 8 characters')
-      .regex(/[A-Za-z]/, 'Include a letter')
-      .regex(/\d/, 'Include a number'),
+    newPassword: z.string().min(1, 'Enter a new password'),
     confirmPassword: z.string(),
   })
   .refine((d) => d.newPassword === d.confirmPassword, {

@@ -7,6 +7,23 @@ import { Schema, model, type InferSchemaType, type Types } from 'mongoose'
  * rate, method, amounts, names). Nothing is recomputed from the live
  * configuration at read time, so historical bills never change.
  */
+/** One sub-meter's contribution to a charge, frozen as billed. */
+const meterLineSchema = new Schema(
+  {
+    meterId: { type: String, default: '' },
+    label: { type: String, default: '' },
+    /** The main connection whose rate priced this meter. */
+    connection: { type: String, default: null },
+    connectionId: { type: String, default: null },
+    previousReading: { type: Number, default: null },
+    currentReading: { type: Number, default: null },
+    consumption: { type: Number, default: null },
+    rate: { type: Number, default: null },
+    amount: { type: Number, default: 0 },
+  },
+  { _id: false }
+)
+
 const electricityLineSchema = new Schema(
   {
     method: { type: String, enum: ['fixed', 'metered', 'none'], required: true },
@@ -17,6 +34,8 @@ const electricityLineSchema = new Schema(
     amount: { type: Number, default: 0 },
     /** Plain-language explanation shown to the tenant, e.g. "90 × ₹8.00". */
     details: { type: String, default: '' },
+    /** One entry per sub-meter — a tenant may be billed for several. */
+    meters: { type: [meterLineSchema], default: [] },
   },
   { _id: false }
 )
@@ -31,6 +50,7 @@ const chargeLineSchema = new Schema(
     share: { type: Number, default: null },
     amount: { type: Number, default: 0 },
     details: { type: String, default: '' },
+    meters: { type: [meterLineSchema], default: [] },
   },
   { _id: false }
 )

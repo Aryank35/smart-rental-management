@@ -16,6 +16,17 @@ export function formatCurrency(amount: number, opts?: Intl.NumberFormatOptions) 
   }).format(amount)
 }
 
+/**
+ * A per-unit rate, always with paise — "₹5.68", never "₹6".
+ *
+ * Amounts round to whole rupees for readability, but a rate is multiplied by
+ * hundreds of units: showing ₹6 when the rate is ₹5.68 makes a bill line like
+ * "227 units × ₹6 = ₹1,289" fail to multiply out.
+ */
+export function formatRate(amount: number) {
+  return formatCurrency(amount, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
 /** Format an ISO date string as e.g. "23 Jun 2026". */
 export function formatDate(date: string | Date) {
   const d = typeof date === 'string' ? new Date(date) : date

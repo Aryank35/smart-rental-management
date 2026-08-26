@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/table'
 import { UtilityBillModal } from '@/features/utility/components/bill-modal'
 import { useMyUtilityBill, useMyUtilityBills } from '@/features/utility/queries'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatCurrency, formatDate, formatRate } from '@/lib/utils'
 
 /**
  * The tenant's own bills: a month-by-month history, each opening into the full
@@ -85,7 +85,7 @@ export function UtilityBillHistory() {
                       {' '}
                       —{' '}
                       <span className="font-medium text-foreground">
-                        {formatCurrency(latest.propertyContext.electricity.rate)} per unit
+                        {formatRate(latest.propertyContext.electricity.rate)} per unit
                       </span>
                     </>
                   )}

@@ -1,4 +1,4 @@
-import { cn, formatCurrency, formatDate } from '@/lib/utils'
+import { cn, formatCurrency, formatDate, formatRate } from '@/lib/utils'
 import type { BillLine, BillPropertyContext, UtilityBillRecord } from '../types'
 
 const methodLabel: Record<BillLine['method'], string> = {
@@ -41,10 +41,43 @@ function ChargeRow({ title, line }: { title: string; line: BillLine }) {
   )
 }
 
-/** The reading trail behind a metered charge. */
-function ReadingsTable({ lines }: { lines: { title: string; line: BillLine }[] }) {
-  const metered = lines.filter(({ line }) => line.method === 'metered')
-  if (metered.length === 0) return null
+/**
+ * Every meter behind the bill, one row each. A tenant is responsible for all
+ * the meters fitted to their unit, and each is priced at the rate of the
+ * connection feeding it — so both are named on the row.
+ */
+function ReadingsTable({ lines }: { lines: { kind: string; line: BillLine }[] }) {
+  const rows = lines.flatMap(({ kind, line }) => {
+    if (line.method !== 'metered') return []
+    if (line.meters?.length) {
+      return line.meters.map((meter) => ({
+        kind,
+        label: meter.label,
+        connection: meter.connection,
+        previousReading: meter.previousReading,
+        currentReading: meter.currentReading,
+        consumption: meter.consumption,
+        rate: meter.rate,
+        amount: meter.amount,
+        key: `${kind}-${meter.meterId || meter.label}`,
+      }))
+    }
+    return [
+      {
+        kind,
+        label: kind,
+        connection: null,
+        previousReading: line.previousReading,
+        currentReading: line.currentReading,
+        consumption: line.consumption,
+        rate: line.rate ?? null,
+        amount: line.amount,
+        key: kind,
+      },
+    ]
+  })
+
+  if (rows.length === 0) return null
 
   return (
     <section className="print-break-inside-avoid">
@@ -55,27 +88,34 @@ function ReadingsTable({ lines }: { lines: { title: string; line: BillLine }[] }
         <thead>
           <tr className="border-y border-border bg-muted/50 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
             <th className="py-1.5 pl-2 pr-3 font-medium">Meter</th>
+            <th className="py-1.5 pr-3 font-medium">Connection</th>
             <th className="py-1.5 pr-3 text-right font-medium">Previous</th>
             <th className="py-1.5 pr-3 text-right font-medium">Current</th>
             <th className="py-1.5 pr-3 text-right font-medium">Units</th>
-            <th className="py-1.5 pr-2 text-right font-medium">Rate</th>
+            <th className="py-1.5 pr-3 text-right font-medium">Rate</th>
+            <th className="py-1.5 pr-2 text-right font-medium">Amount</th>
           </tr>
         </thead>
         <tbody>
-          {metered.map(({ title, line }) => (
-            <tr key={title} className="border-b border-border">
-              <td className="py-1.5 pl-2 pr-3">{title}</td>
-              <td className="py-1.5 pr-3 text-right tabular-nums">{num(line.previousReading)}</td>
-              <td className="py-1.5 pr-3 text-right tabular-nums">{num(line.currentReading)}</td>
+          {rows.map((row) => (
+            <tr key={row.key} className="border-b border-border">
+              <td className="py-1.5 pl-2 pr-3">
+                {row.label}
+                <span className="ml-1 text-[11px] text-muted-foreground">({row.kind})</span>
+              </td>
+              <td className="py-1.5 pr-3 text-[11px] text-muted-foreground">
+                {row.connection ?? '—'}
+              </td>
+              <td className="py-1.5 pr-3 text-right tabular-nums">{num(row.previousReading)}</td>
+              <td className="py-1.5 pr-3 text-right tabular-nums">{num(row.currentReading)}</td>
               <td className="py-1.5 pr-3 text-right font-medium tabular-nums">
-                {num(line.consumption)}
+                {num(row.consumption)}
+              </td>
+              <td className="py-1.5 pr-3 text-right tabular-nums">
+                {row.rate != null ? formatRate(row.rate) : '—'}
               </td>
               <td className="py-1.5 pr-2 text-right tabular-nums">
-                {line.rate != null
-                  ? `${formatCurrency(line.rate)}`
-                  : line.share != null
-                    ? `${line.share}% share`
-                    : '—'}
+                {row.rate != null ? formatCurrency(row.amount) : '—'}
               </td>
             </tr>
           ))}
@@ -169,8 +209,8 @@ export function UtilityBillDocument({ bill }: { bill: UtilityBillRecord }) {
 
       <ReadingsTable
         lines={[
-          { title: `Electricity — Unit ${bill.roomNumber}`, line: bill.electricity },
-          { title: `Water — Unit ${bill.roomNumber}`, line: bill.water },
+          { kind: 'electricity', line: bill.electricity },
+          { kind: 'water', line: bill.water },
         ]}
       />
 
@@ -243,7 +283,7 @@ function PropertyTotals({ context }: { context: BillPropertyContext }) {
           />
           <Field
             label="Rate applied"
-            value={electricity.rate !== null ? `${formatCurrency(electricity.rate)} / unit` : '—'}
+            value={electricity.rate !== null ? `${formatRate(electricity.rate)} / unit` : '—'}
           />
           <Field
             label="Shared between"
@@ -285,7 +325,7 @@ function PropertyTotals({ context }: { context: BillPropertyContext }) {
                   {c.amount !== null ? formatCurrency(c.amount) : '—'}
                 </td>
                 <td className="py-1 text-right tabular-nums">
-                  {c.rate !== null ? `${formatCurrency(c.rate)}/unit` : '—'}
+                  {c.rate !== null ? `${formatRate(c.rate)}/unit` : '—'}
                 </td>
               </tr>
             ))}

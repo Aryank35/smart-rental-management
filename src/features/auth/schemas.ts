@@ -9,11 +9,11 @@ export const phoneSchema = z
   .transform((v) => v.replace(/^(\+91|0)/, '').replace(/\s|-/g, ''))
   .pipe(z.string().regex(phoneRegex, 'Enter a valid 10-digit mobile number'))
 
-export const passwordSchema = z
-  .string()
-  .min(8, 'Password must be at least 8 characters')
-  .regex(/[A-Za-z]/, 'Include at least one letter')
-  .regex(/\d/, 'Include at least one number')
+/**
+ * No length or character rules — any password is accepted. It only has to be
+ * non-empty, since an account still needs something to sign in with.
+ */
+export const passwordSchema = z.string().min(1, 'Enter a password')
 
 /** Login accepts either an email or a phone number in a single field. */
 export const loginSchema = z.object({

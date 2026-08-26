@@ -53,7 +53,7 @@ import type {
   UtilityBillRecord,
 } from '@/features/utility/types'
 import { toast } from '@/hooks/use-toast'
-import { cn, formatCurrency, formatDate } from '@/lib/utils'
+import { cn, formatCurrency, formatDate, formatRate } from '@/lib/utils'
 
 const currentPeriod = () => {
   const now = new Date()
@@ -76,9 +76,9 @@ interface DraftState {
   mainAmount: string
   waterTotalAmount: string
   commonTotalAmount: string
+  /** Current readings keyed by meter id — a tenant may hold several. */
   readings: Record<string, string>
   overrides: Record<string, string>
-  waterReadings: Record<string, string>
 }
 
 const numberOrNull = (value: string) => {
@@ -93,11 +93,11 @@ const str = (n: number | null | undefined) => (n === null || n === undefined ? '
 function draftFromView(view: BillingRunView): DraftState {
   const readings: Record<string, string> = {}
   const overrides: Record<string, string> = {}
-  const waterReadings: Record<string, string> = {}
   for (const t of view.tenants) {
-    readings[t.tenancyId] = str(t.currentReading)
-    overrides[t.tenancyId] = t.overrideReason ?? ''
-    waterReadings[t.tenancyId] = str(t.waterCurrentReading)
+    for (const meter of t.meters) {
+      readings[meter.meterId] = str(meter.currentReading)
+      overrides[meter.meterId] = meter.overrideReason ?? ''
+    }
   }
 
   const mains: Record<string, MainDraft> = {}
@@ -117,7 +117,6 @@ function draftFromView(view: BillingRunView): DraftState {
     commonTotalAmount: str(view.run.common.totalAmount),
     readings,
     overrides,
-    waterReadings,
   }
 }
 
@@ -232,9 +231,11 @@ function RunEditor({ propertyId, view }: { propertyId: string; view: BillingRunV
       },
       tenants: tenants.map((t) => ({
         tenancyId: t.tenancyId,
-        currentReading: numberOrNull(draft.readings[t.tenancyId] ?? ''),
-        overrideReason: draft.overrides[t.tenancyId] ?? '',
-        waterCurrentReading: numberOrNull(draft.waterReadings[t.tenancyId] ?? ''),
+        meters: t.meters.map((meter) => ({
+          meterId: meter.meterId,
+          currentReading: numberOrNull(draft.readings[meter.meterId] ?? ''),
+          overrideReason: draft.overrides[meter.meterId] ?? '',
+        })),
       })),
     }
   }, [draft, mains, tenants])
@@ -362,7 +363,7 @@ function RunEditor({ propertyId, view }: { propertyId: string; view: BillingRunV
               {config.electricity.mode === 'fixed'
                 ? `Every tenant is charged a fixed ${formatCurrency(config.electricity.fixedAmount)}.`
                 : config.electricity.rateSource === 'manual'
-                  ? `Charged at your fixed rate of ${formatCurrency(config.electricity.manualRate)} per unit.`
+                  ? `Charged at your fixed rate of ${formatRate(config.electricity.manualRate)} per unit.`
                   : mains.electricity.length > 1
                     ? 'Each connection is priced on its own bill. Tenants on a connection pay its rate; the rest pay the blended rate.'
                     : 'The provider’s bill divided by the main meter units gives the rate per unit.'}
@@ -419,6 +420,7 @@ function RunEditor({ propertyId, view }: { propertyId: string; view: BillingRunV
                   label={mains.electricity.length > 1 ? 'Blended rate' : 'Rate'}
                   value={preview.rate}
                   currency
+                  precise
                   suffix="/ unit"
                 />
                 <Total
@@ -453,13 +455,12 @@ function RunEditor({ propertyId, view }: { propertyId: string; view: BillingRunV
               <TableHeader>
                 <TableRow>
                   <TableHead>Tenant</TableHead>
-                  <TableHead className="hidden sm:table-cell">Meter</TableHead>
+                  <TableHead>Meter</TableHead>
+                  <TableHead className="hidden md:table-cell">Connection</TableHead>
                   <TableHead>Previous</TableHead>
                   <TableHead>Current</TableHead>
                   <TableHead className="text-right">Used</TableHead>
-                  {config.water.allocation === 'submeter' && config.water.mode === 'metered' && (
-                    <TableHead>Water current</TableHead>
-                  )}
+                  <TableHead className="text-right">Rate</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                 </TableRow>
               </TableHeader>
@@ -467,60 +468,91 @@ function RunEditor({ propertyId, view }: { propertyId: string; view: BillingRunV
                 {tenants.map((t) => {
                   const result = preview.tenants.find((p) => p.tenancyId === t.tenancyId)
                   const issue = issueFor(t.tenancyId)
-                  return (
-                    <TableRow key={t.tenancyId}>
-                      <TableCell>
-                        <p className="font-medium">{t.name}</p>
-                        <p className="text-xs text-muted-foreground">Unit {t.roomNumber}</p>
-                        {issue && (
-                          <p className="mt-1 text-xs text-destructive">{issue.message}</p>
-                        )}
-                      </TableCell>
-                      <TableCell className="hidden text-sm text-muted-foreground sm:table-cell">
-                        {t.meterLabel ?? '—'}
-                      </TableCell>
-                      <TableCell className="tabular-nums">{t.previousReading ?? '—'}</TableCell>
-                      <TableCell>
-                        <Input
-                          type="number"
-                          className="h-9 w-24"
-                          disabled={finalized || !t.meterId}
-                          value={draft.readings[t.tenancyId] ?? ''}
-                          onChange={(e) =>
-                            setDraft({
-                              ...draft,
-                              readings: { ...draft.readings, [t.tenancyId]: e.target.value },
-                            })
-                          }
-                        />
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {result?.electricity.consumption ?? '—'}
-                      </TableCell>
-                      {config.water.allocation === 'submeter' && config.water.mode === 'metered' && (
+                  // A tenant is responsible for every meter fitted to their unit,
+                  // so each one gets its own row and its own reading.
+                  const meterLines = [
+                    ...(result?.electricity.meters ?? []),
+                    ...(result?.water.meters ?? []),
+                  ]
+                  const lineFor = (meterId: string) => meterLines.find((m) => m.meterId === meterId)
+
+                  if (t.meters.length === 0) {
+                    return (
+                      <TableRow key={t.tenancyId}>
+                        <TableCell>
+                          <p className="font-medium">{t.name}</p>
+                          <p className="text-xs text-muted-foreground">Unit {t.roomNumber}</p>
+                        </TableCell>
+                        <TableCell colSpan={6} className="text-sm text-destructive">
+                          {issue?.message ?? 'No sub-meter assigned — add one in Setup.'}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">—</TableCell>
+                      </TableRow>
+                    )
+                  }
+
+                  return t.meters.map((meter, index) => {
+                    const line = lineFor(meter.meterId)
+                    const first = index === 0
+                    return (
+                      <TableRow key={meter.meterId}>
+                        <TableCell className={cn(!first && 'border-t-0 pt-0')}>
+                          {first ? (
+                            <>
+                              <p className="font-medium">{t.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                Unit {t.roomNumber}
+                                {t.meters.length > 1 && ` · ${t.meters.length} meters`}
+                              </p>
+                              {issue && (
+                                <p className="mt-1 text-xs text-destructive">{issue.message}</p>
+                              )}
+                            </>
+                          ) : null}
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm">{meter.label}</span>
+                          {meter.kind === 'water' && (
+                            <span className="ml-1 text-[11px] text-muted-foreground">(water)</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="hidden text-xs md:table-cell">
+                          {meter.parentMeterLabel ?? (
+                            <span className="text-destructive">Not assigned</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="tabular-nums">{meter.previousReading}</TableCell>
                         <TableCell>
                           <Input
                             type="number"
                             className="h-9 w-24"
-                            disabled={finalized || !t.waterMeterId}
-                            value={draft.waterReadings[t.tenancyId] ?? ''}
+                            disabled={finalized}
+                            value={draft.readings[meter.meterId] ?? ''}
                             onChange={(e) =>
                               setDraft({
                                 ...draft,
-                                waterReadings: {
-                                  ...draft.waterReadings,
-                                  [t.tenancyId]: e.target.value,
-                                },
+                                readings: { ...draft.readings, [meter.meterId]: e.target.value },
                               })
                             }
                           />
                         </TableCell>
-                      )}
-                      <TableCell className="text-right font-medium tabular-nums">
-                        {result ? formatCurrency(result.total) : '—'}
-                      </TableCell>
-                    </TableRow>
-                  )
+                        <TableCell className="text-right tabular-nums">
+                          {line?.consumption ?? '—'}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {line?.rate != null ? formatRate(line.rate) : '—'}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {line ? formatCurrency(line.amount) : '—'}
+                          {first && t.meters.length > 1 && result && (
+                            <span className="block text-[11px] text-muted-foreground">
+                              total {formatCurrency(result.total)}
+                            </span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
                 })}
               </TableBody>
             </Table>
@@ -1010,7 +1042,7 @@ function MainMeterTable({
                 )}
                 {showRate && (
                   <TableCell className="text-right tabular-nums">
-                    {resolved?.rate ? `${formatCurrency(resolved.rate)}/unit` : '—'}
+                    {resolved?.rate ? `${formatRate(resolved.rate)}/unit` : '—'}
                   </TableCell>
                 )}
               </TableRow>
@@ -1103,6 +1135,7 @@ function Total({
   value,
   emphasise,
   currency = true,
+  precise,
   unit,
   suffix,
   hint,
@@ -1111,6 +1144,8 @@ function Total({
   value: number | null
   emphasise?: boolean
   currency?: boolean
+  /** Rates keep their paise; amounts round to whole rupees. */
+  precise?: boolean
   unit?: string
   suffix?: string
   hint?: string
@@ -1119,7 +1154,9 @@ function Total({
     value === null || value === undefined
       ? '—'
       : currency
-        ? formatCurrency(value)
+        ? precise
+          ? formatRate(value)
+          : formatCurrency(value)
         : `${value}${unit ? ` ${unit}` : ''}`
 
   return (

@@ -49,8 +49,8 @@ charges for the Smart Rent Management System (TenantFlow).
   have water sub-meters and allocation is set to `submeter` (then by consumption).
 - With several water/common connections, their amounts are **added up** first and
   the total is then split by the configured rule.
-- Common metered mode always splits **equally** (a common meter has no per-tenant
-  reading by definition).
+- Common metered mode always splits **equally** across every tenant — that is what
+  common meters are for. Several common meters are summed first, then split.
 - Rounding: 2 decimals; the equal-split remainder goes to the last tenant so the
   parts always sum exactly to the total.
 - A finalized run can be **reopened** only while none of its bills are paid. A payment
@@ -80,10 +80,17 @@ initialReading, initialReadingDate, lastReading, lastReadingDate, status, notes`
 `lastReading ?? initialReading`. The owner never types a previous reading.
 
 A property may have **any number of main meters** per utility — one per provider
-connection. A sub-meter's optional `parentMeter` names the connection that feeds
-it: set it and that tenant is charged that connection's own rate
-(`amount ÷ units`); leave it and they pay the **blended** rate (every amount over
-every unit).
+connection — and a unit may have **any number of sub-meters**. A sub-meter's
+`parentMeter` names the connection that feeds it, and its units are billed at
+**that connection's own rate** (`amount ÷ units`) — never a property average.
+With a single connection the link is implied; with several it is required, and a
+sub-meter left unassigned blocks the run rather than being priced at a blended
+rate. The blended figure is still reported, for display only.
+
+**A tenant is responsible for every meter fitted to their unit.** A room and a
+shop on separate meters are two lines on one bill, each priced by its own
+connection. Only **common** meters (also any number of them) are divided across
+all tenants.
 
 **`MeterReading`** — `org, meter, property, tenancy?, period, periodLabel,
 previousReading, currentReading, consumption, readingDate, status,

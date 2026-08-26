@@ -145,9 +145,26 @@ describe('electricity', () => {
     assert.ok(result.issues.some((i) => i.code === 'main-bill-missing'))
   })
 
-  it('refuses to finalize when a tenant reading is missing', () => {
+  it('refuses to finalize when a tenant has no sub-meter assigned', () => {
     const result = calculateRun(
       run({ tenants: [{ tenancyId: 't1', name: 'Rahul', roomNumber: '101' }] })
+    )
+    assert.equal(result.canFinalize, false)
+    assert.ok(result.issues.some((i) => i.code === 'meter-missing'))
+  })
+
+  it('refuses to finalize when an assigned meter has no reading', () => {
+    const result = calculateRun(
+      run({
+        tenants: [
+          {
+            tenancyId: 't1',
+            name: 'Rahul',
+            roomNumber: '101',
+            electricity: { previousReading: 1250, currentReading: null },
+          },
+        ],
+      })
     )
     assert.equal(result.canFinalize, false)
     assert.ok(result.issues.some((i) => i.code === 'reading-missing'))
@@ -346,7 +363,7 @@ describe('multiple main meters', () => {
     assert.equal(result.canFinalize, true)
   })
 
-  it('blends the rate for tenants not tied to a connection', () => {
+  it('refuses to bill a sub-meter that is not tied to a connection', () => {
     const result = calculateRun(
       run({
         electricity: {
@@ -365,10 +382,13 @@ describe('multiple main meters', () => {
         ],
       })
     )
-    // ₹13,000 over 1,500 units = ₹8.67 blended.
+    // The blended figure is still reported for display…
     assert.equal(result.rate, 8.67)
     assert.equal(result.mainUnits, 1500)
-    assert.equal(result.tenants[0].electricity.amount, 867)
+    // …but a sub-meter bills from its own connection, so an untied one blocks.
+    assert.equal(result.canFinalize, false)
+    assert.ok(result.issues.some((i) => i.code === 'meter-unassigned'))
+    assert.equal(result.tenants[0].electricity.amount, 0)
   })
 
   it('derives each connection’s units from its own reading pair', () => {
@@ -575,5 +595,162 @@ describe('units the sub-meters do not account for', () => {
     )
     assert.equal(result.waterAllocation?.allocatedUnits, 80)
     assert.equal(result.waterAllocation?.remainingUnits, 120)
+  })
+})
+
+describe('a tenant with several meters', () => {
+  const twoConnections = {
+    mains: [
+      { meterId: 'main-1', label: 'Connection A', units: 1000, amount: 8000 },
+      { meterId: 'main-2', label: 'Connection B', units: 500, amount: 5000 },
+    ],
+  }
+
+  it('bills every meter assigned to them, each at its own connection rate', () => {
+    const result = calculateRun(
+      run({
+        electricity: twoConnections,
+        tenants: [
+          {
+            tenancyId: 't1',
+            name: 'Rahul',
+            roomNumber: '101',
+            electricityMeters: [
+              {
+                meterId: 'sm-1',
+                label: 'SM-101 (room)',
+                parentMeterId: 'main-1',
+                previousReading: 1000,
+                currentReading: 1100,
+              },
+              {
+                meterId: 'sm-2',
+                label: 'SM-101B (shop)',
+                parentMeterId: 'main-2',
+                previousReading: 200,
+                currentReading: 250,
+              },
+            ],
+          },
+        ],
+      })
+    )
+    const line = result.tenants[0].electricity
+    // 100 units at ₹8 (A) + 50 units at ₹10 (B).
+    assert.equal(line.amount, 1300)
+    assert.equal(line.consumption, 150)
+    assert.equal(line.meters?.length, 2)
+    assert.equal(line.meters?.[0].amount, 800)
+    assert.equal(line.meters?.[0].rate, 8)
+    assert.equal(line.meters?.[0].connection, 'Connection A')
+    assert.equal(line.meters?.[1].amount, 500)
+    assert.equal(line.meters?.[1].rate, 10)
+    assert.equal(result.canFinalize, true)
+  })
+
+  it('counts every one of their meters against the right connection', () => {
+    const result = calculateRun(
+      run({
+        electricity: twoConnections,
+        tenants: [
+          {
+            tenancyId: 't1',
+            name: 'Rahul',
+            roomNumber: '101',
+            electricityMeters: [
+              { meterId: 'sm-1', label: 'A1', parentMeterId: 'main-1', previousReading: 0, currentReading: 300 },
+              { meterId: 'sm-2', label: 'B1', parentMeterId: 'main-2', previousReading: 0, currentReading: 200 },
+            ],
+          },
+        ],
+      })
+    )
+    assert.equal(result.mains[0].allocatedUnits, 300)
+    assert.equal(result.mains[0].remainingUnits, 700)
+    assert.equal(result.mains[1].allocatedUnits, 200)
+    assert.equal(result.mains[1].remainingUnits, 300)
+  })
+
+  it('blocks the run when one of their meters is missing a reading', () => {
+    const result = calculateRun(
+      run({
+        electricity: twoConnections,
+        tenants: [
+          {
+            tenancyId: 't1',
+            name: 'Rahul',
+            roomNumber: '101',
+            electricityMeters: [
+              { meterId: 'sm-1', label: 'A1', parentMeterId: 'main-1', previousReading: 0, currentReading: 100 },
+              { meterId: 'sm-2', label: 'B1', parentMeterId: 'main-2', previousReading: 0, currentReading: null },
+            ],
+          },
+        ],
+      })
+    )
+    assert.equal(result.canFinalize, false)
+    const issue = result.issues.find((i) => i.code === 'reading-missing')
+    assert.ok(issue)
+    assert.match(issue.message, /B1/)
+  })
+
+  it('implies the connection when the property has only one', () => {
+    const result = calculateRun(
+      run({
+        tenants: [
+          {
+            tenancyId: 't1',
+            name: 'Rahul',
+            roomNumber: '101',
+            electricityMeters: [
+              { meterId: 'sm-1', label: 'SM-101', previousReading: 1000, currentReading: 1100 },
+            ],
+          },
+        ],
+      })
+    )
+    assert.equal(result.tenants[0].electricity.amount, 800)
+    assert.equal(result.canFinalize, true)
+  })
+
+  it('divides common charges across every tenant regardless of their meters', () => {
+    const result = calculateRun(
+      run({
+        config: config({ common: { mode: 'metered', fixedAmount: 0 } }),
+        common: {
+          mains: [
+            { meterId: 'c-1', label: 'Lift', units: 100, amount: 900 },
+            { meterId: 'c-2', label: 'Borewell pump', units: 60, amount: 600 },
+          ],
+        },
+        electricity: twoConnections,
+        tenants: [
+          {
+            tenancyId: 't1',
+            name: 'A',
+            roomNumber: '101',
+            electricityMeters: [
+              { meterId: 'sm-1', label: 'A1', parentMeterId: 'main-1', previousReading: 0, currentReading: 100 },
+              { meterId: 'sm-2', label: 'A2', parentMeterId: 'main-2', previousReading: 0, currentReading: 50 },
+            ],
+          },
+          {
+            tenancyId: 't2',
+            name: 'B',
+            roomNumber: '102',
+            electricityMeters: [
+              { meterId: 'sm-3', label: 'B1', parentMeterId: 'main-1', previousReading: 0, currentReading: 20 },
+            ],
+          },
+        ],
+      })
+    )
+    // ₹1,500 across both common meters, split equally: ₹750 each.
+    assert.equal(result.totals.common, 1500)
+    assert.equal(result.tenants[0].common.amount, 750)
+    assert.equal(result.tenants[1].common.amount, 750)
+    // Electricity stays per-meter: A pays 100×8 + 50×10, B pays 20×8.
+    assert.equal(result.tenants[0].electricity.amount, 1300)
+    assert.equal(result.tenants[1].electricity.amount, 160)
   })
 })
