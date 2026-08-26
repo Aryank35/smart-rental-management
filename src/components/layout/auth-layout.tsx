@@ -1,67 +1,65 @@
 import { Outlet } from 'react-router-dom'
-import { Building2, ShieldCheck, Sparkles } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { AuthBlueprint } from './auth-blueprint'
 import { Logo } from './logo'
 import { ThemeToggleButton } from './theme-toggle'
 
 /**
- * Split auth layout: branded marketing panel (desktop) + form panel.
- * On mobile the marketing panel collapses and only the form shows.
+ * Single-column auth screen: one centred card floating over a floor plan that
+ * draws itself. Same layout at every width — the plan simply shows less of
+ * itself on a phone.
  */
 export function AuthLayout() {
   return (
-    <div className="flex min-h-dvh">
-      {/* Brand / marketing panel */}
-      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-primary p-10 text-primary-foreground lg:flex xl:w-3/5">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-20"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 20% 20%, white 0, transparent 40%), radial-gradient(circle at 80% 70%, white 0, transparent 35%)',
-          }}
-        />
-        <div className="relative">
-          <Logo className="[&_span]:text-primary-foreground [&_.bg-primary]:bg-white [&_.bg-primary]:text-primary [&_.text-primary]:text-white" />
-        </div>
-        <div className="relative max-w-md space-y-6">
-          <h2 className="text-3xl font-bold leading-tight">
-            Property management, simplified for everyone.
-          </h2>
-          <ul className="space-y-4 text-primary-foreground/90">
-            <li className="flex items-start gap-3">
-              <Sparkles className="mt-0.5 size-5 shrink-0" />
-              <span>Pay rent, track bills, and raise complaints in a few taps.</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <Building2 className="mt-0.5 size-5 shrink-0" />
-              <span>Owners get a full overview of properties, tenants, and revenue.</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <ShieldCheck className="mt-0.5 size-5 shrink-0" />
-              <span>Secure agreements and documents, available anytime.</span>
-            </li>
-          </ul>
-        </div>
-        <p className="relative text-sm text-primary-foreground/70">
-          © {2026} TenantFlow. All rights reserved.
-        </p>
-      </div>
+    <div className="relative flex min-h-dvh flex-col">
+      <AuthBlueprint />
 
-      {/* Form panel */}
-      <div className="flex w-full flex-col lg:w-1/2 xl:w-2/5">
-        <div className="flex items-center justify-between p-4">
-          <div className="lg:hidden">
-            <Logo />
-          </div>
-          <div className="ml-auto">
-            <ThemeToggleButton />
+      <header className="relative z-10 flex items-center justify-between px-5 py-4 sm:px-8">
+        <Logo />
+        <ThemeToggleButton />
+      </header>
+
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-10 pt-2">
+        {/*
+          The frame is a 1px-padded box carrying a rotating conic gradient, so
+          light appears to travel around the card. It brightens and quickens
+          while any field inside has focus.
+        */}
+        <div
+          className="auth-rise auth-frame w-full max-w-md rounded-[1.35rem] p-px shadow-2xl shadow-primary/10"
+          style={{ '--delay': '.15s' } as CSSProperties}
+        >
+          {/*
+            Lifted glass: the card has to read as sitting *above* the plan, so it
+            is lighter than the page in dark mode and brighter than the tinted
+            paper in light mode — same hue family, clearly different value.
+          */}
+          <div className="relative overflow-hidden rounded-[1.3rem] bg-card/95 p-6 shadow-[0_28px_80px_-20px_rgb(0_0_0/0.45)] backdrop-blur-2xl dark:bg-card/80 sm:p-8">
+            {/* Light catching the top of the panel. */}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/70 via-transparent to-transparent dark:from-white/[0.09] dark:via-white/[0.02]" />
+            <div className="pointer-events-none absolute inset-0 rounded-[1.3rem] ring-1 ring-inset ring-white/50 dark:ring-white/[0.07]" />
+
+            {/* Beams running along the top and bottom edges, out of phase. */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px overflow-hidden">
+              <div className="auth-edge-beam h-full w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent" />
+            </div>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px overflow-hidden">
+              <div
+                className="auth-edge-beam h-full w-1/2 bg-gradient-to-r from-transparent via-primary/70 to-transparent"
+                style={{ animationDelay: '2.25s', animationDirection: 'reverse' }}
+              />
+            </div>
+
+            <div className="relative">
+              <Outlet />
+            </div>
           </div>
         </div>
-        <div className="flex flex-1 items-center justify-center px-4 py-8">
-          <div className="w-full max-w-sm">
-            <Outlet />
-          </div>
-        </div>
-      </div>
+      </main>
+
+      <footer className="relative z-10 px-5 pb-5 text-center text-xs text-muted-foreground sm:px-8">
+        © {2026} TenantFlow. Property management, simplified.
+      </footer>
     </div>
   )
 }

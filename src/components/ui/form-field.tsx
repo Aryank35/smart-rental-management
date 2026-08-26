@@ -31,7 +31,9 @@ export function FormField({
       )}
       {children}
       {error ? (
-        <p className="text-xs font-medium text-destructive">{error}</p>
+        <p className="animate-in fade-in slide-in-from-top-1 text-xs font-medium text-destructive duration-200">
+          {error}
+        </p>
       ) : hint ? (
         <p className="text-xs text-muted-foreground">{hint}</p>
       ) : null}

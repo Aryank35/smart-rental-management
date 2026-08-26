@@ -67,7 +67,7 @@ export function ForgotPasswordPage() {
             {...register('email')}
           />
         </FormField>
-        <Button type="submit" className="w-full" size="lg" loading={forgotPassword.isPending}>
+        <Button type="submit" className="auth-sweep relative w-full overflow-hidden" size="lg" loading={forgotPassword.isPending}>
           Send reset link
         </Button>
       </form>

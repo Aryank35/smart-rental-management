@@ -238,3 +238,267 @@
     break-inside: avoid;
   }
 }
+
+/**
+ * Auth screen motion.
+ *
+ * Plain CSS rather than Tailwind keyframes: window lighting is staggered with a
+ * per-element delay set inline, which needs the keyframes to exist whether or
+ * not a matching utility class was generated.
+ *
+ * Everything animates transform/opacity only, and all of it stops under
+ * `prefers-reduced-motion` (see the guard at the end).
+ */
+@keyframes aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(7%, -5%, 0) scale(1.15);
+  }
+  66% {
+    transform: translate3d(-6%, 4%, 0) scale(0.92);
+  }
+}
+
+/* A blueprint line drawing itself. Paths carry pathLength="1", so every line
+   draws at the same speed whatever its real length. */
+@keyframes blueprint-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Labels, dimensions and the title block, once the walls are down. */
+@keyframes blueprint-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: var(--to, 1);
+  }
+}
+
+/* A slow highlight passing over the plan, like a light moving across paper. */
+@keyframes blueprint-scan {
+  0% {
+    transform: translateX(-60%);
+    opacity: 0;
+  }
+  10%,
+  35% {
+    opacity: 0.5;
+  }
+  50%,
+  100% {
+    transform: translateX(160%);
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+
+@keyframes nudge {
+  10%,
+  90% {
+    transform: translateX(-2px);
+  }
+  20%,
+  80% {
+    transform: translateX(4px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-6px);
+  }
+  40%,
+  60% {
+    transform: translateX(6px);
+  }
+}
+
+.auth-aurora {
+  animation: aurora-drift 20s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Set --d per line for the stagger. */
+.bp-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: blueprint-draw 1.1s cubic-bezier(0.65, 0, 0.35, 1) both;
+  animation-delay: var(--d, 0s);
+}
+
+.bp-fade {
+  opacity: 0;
+  animation: blueprint-fade 0.7s ease-out both;
+  animation-delay: var(--d, 0s);
+}
+
+.bp-scan {
+  animation: blueprint-scan 14s ease-in-out 4s infinite;
+}
+
+/* Staggered entrance for form rows — set `--delay` per element. */
+.auth-rise {
+  animation: rise-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--delay, 0s);
+}
+
+/* Light sweep across the sign-in button on hover. */
+.auth-sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+.auth-sweep:hover::after {
+  animation: sweep 0.9s ease-out;
+}
+
+/**
+ * Auth inputs: the border warms, a soft halo appears and the leading icon takes
+ * the brand colour while the field has focus. Applied to the field wrapper, so
+ * it works for the icon layout where `:focus` would never match.
+ */
+.auth-field {
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    background-color 200ms ease;
+}
+.auth-field:focus-within {
+  border-color: hsl(var(--primary) / 0.6);
+  box-shadow: 0 0 0 4px hsl(var(--primary) / 0.12);
+}
+.auth-field:focus-within svg {
+  color: hsl(var(--primary));
+}
+.auth-field svg {
+  transition: color 200ms ease;
+}
+
+/**
+ * Animated card border.
+ *
+ * A conic gradient spun behind a 1px-padded frame reads as light travelling
+ * around the edge. `@property` is what makes the angle interpolate at all —
+ * without it (older browsers) the gradient simply sits still, which still looks
+ * like an intentional lit border rather than breaking.
+ */
+@property --border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes border-spin {
+  to {
+    --border-angle: 360deg;
+  }
+}
+
+/* A brighter segment sliding along one edge. */
+@keyframes edge-travel {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.auth-frame {
+  background:
+    conic-gradient(
+      from var(--border-angle),
+      transparent 0%,
+      hsl(var(--primary) / 0.65) 8%,
+      transparent 22%,
+      transparent 48%,
+      hsl(var(--primary) / 0.3) 58%,
+      transparent 72%
+    ),
+    linear-gradient(to bottom, hsl(var(--border) / 0.7), hsl(var(--border) / 0.25));
+  animation: border-spin 9s linear infinite;
+  transition: filter 300ms ease;
+}
+
+/* Focus anywhere in the card and the edge brightens and quickens. */
+.auth-frame:focus-within {
+  animation-duration: 4.5s;
+  filter: brightness(1.35) saturate(1.1);
+}
+
+.auth-edge-beam {
+  animation: edge-travel 4.5s ease-in-out infinite;
+}
+
+.auth-shake {
+  animation: nudge 0.5s ease-in-out;
+}
+
+/* The skyline drifts a little with the pointer; layers move by different amounts. */
+.auth-parallax {
+  transform: translate3d(calc(var(--px, 0) * var(--depth, 1) * 1px), calc(var(--py, 0) * var(--depth, 1) * 1px), 0);
+  transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-aurora,
+  .auth-rise,
+  .auth-shake,
+  .auth-sweep:hover::after,
+  .bp-draw,
+  .bp-fade,
+  .bp-scan,
+  .auth-frame,
+  .auth-edge-beam {
+    animation: none !important;
+  }
+  /* The plan is simply already drawn. */
+  .bp-draw {
+    stroke-dashoffset: 0;
+  }
+  .bp-fade {
+    opacity: var(--to, 1);
+  }
+  .bp-scan {
+    opacity: 0;
+  }
+  .auth-rise {
+    opacity: 1;
+    transform: none;
+  }
+  .auth-parallax {
+    transform: none;
+    transition: none;
+  }
+}
