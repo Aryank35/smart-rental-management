@@ -14,6 +14,7 @@ import { UtilityBill } from '../models/UtilityBill.js'
 import { Staff } from '../models/Staff.js'
 import { Collection, type CollectionDoc } from '../models/Collection.js'
 import { User } from '../models/User.js'
+import { syncBillTransactions } from '../services/finance-sync.js'
 import { HttpError } from '../utils/http.js'
 import { compareNatural } from '../utils/sort.js'
 import {
@@ -823,6 +824,11 @@ export async function markBillPaid(req: Request, res: Response) {
     }`,
   })
   await bill.save()
+
+  // The payment is house income; Finance picks it up from the bill itself, so
+  // the owner never types the same money twice.
+  await syncBillTransactions(org, [bill._id])
+
   res.json({ id: bill._id.toString() })
 }
 
@@ -856,6 +862,9 @@ export async function markBillUnpaid(req: Request, res: Response) {
     details: `Reversed ${was}`,
   })
   await bill.save()
+
+  // The income has to be reversed with the payment — the sync voids it.
+  await syncBillTransactions(org, [bill._id])
 
   res.json({ id: bill._id.toString(), status: effectiveStatus(bill) })
 }

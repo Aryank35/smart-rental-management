@@ -68,6 +68,35 @@ import {
   updateMeter,
   updateUtilityConfig,
 } from '../controllers/utility.controller.js'
+import {
+  allocateMoney,
+  createCategory,
+  createDebt,
+  createExpense,
+  createIncome,
+  createPlannedExpense,
+  createPot,
+  createWithdrawal,
+  deletePlannedExpense,
+  deletePot,
+  getFinanceOverview,
+  getFinanceReports,
+  getPot,
+  listCategories,
+  listDebts,
+  listPlannedExpenses,
+  listPots,
+  listTransactions,
+  setOpeningBalance,
+  settleDebt,
+  setupDefaultPots,
+  updateCategory,
+  updateDebt,
+  updatePlannedExpense,
+  updatePot,
+  updateTransaction,
+  voidTransaction,
+} from '../controllers/finance.controller.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { asyncHandler } from '../utils/http.js'
 
@@ -156,6 +185,41 @@ adminRouter.post('/billing-runs/:id/finalize', asyncHandler(finalizeBillingRun))
 adminRouter.post('/billing-runs/:id/reopen', asyncHandler(reopenBillingRun))
 adminRouter.get('/utility-bills', asyncHandler(listUtilityBills))
 adminRouter.get('/utility-bills/:id', asyncHandler(getUtilityBill))
+
+// House money — pots, the ledger, debts and plans
+adminRouter.get('/finance/overview', asyncHandler(getFinanceOverview))
+adminRouter.get('/finance/reports', asyncHandler(getFinanceReports))
+
+adminRouter.get('/finance/pots', asyncHandler(listPots))
+adminRouter.post('/finance/pots', asyncHandler(createPot))
+// Before '/finance/pots/:id' so "setup-defaults" is never read as a pot id.
+adminRouter.post('/finance/pots/setup-defaults', asyncHandler(setupDefaultPots))
+adminRouter.get('/finance/pots/:id', asyncHandler(getPot))
+adminRouter.patch('/finance/pots/:id', asyncHandler(updatePot))
+adminRouter.delete('/finance/pots/:id', asyncHandler(deletePot))
+adminRouter.post('/finance/allocate', asyncHandler(allocateMoney))
+
+adminRouter.get('/finance/transactions', asyncHandler(listTransactions))
+adminRouter.post('/finance/income', asyncHandler(createIncome))
+adminRouter.post('/finance/expenses', asyncHandler(createExpense))
+adminRouter.post('/finance/withdrawals', asyncHandler(createWithdrawal))
+adminRouter.post('/finance/opening-balance', asyncHandler(setOpeningBalance))
+adminRouter.patch('/finance/transactions/:id', asyncHandler(updateTransaction))
+adminRouter.post('/finance/transactions/:id/void', asyncHandler(voidTransaction))
+
+adminRouter.get('/finance/categories', asyncHandler(listCategories))
+adminRouter.post('/finance/categories', asyncHandler(createCategory))
+adminRouter.patch('/finance/categories/:id', asyncHandler(updateCategory))
+
+adminRouter.get('/finance/debts', asyncHandler(listDebts))
+adminRouter.post('/finance/debts', asyncHandler(createDebt))
+adminRouter.patch('/finance/debts/:id', asyncHandler(updateDebt))
+adminRouter.post('/finance/debts/:id/settle', asyncHandler(settleDebt))
+
+adminRouter.get('/finance/planned', asyncHandler(listPlannedExpenses))
+adminRouter.post('/finance/planned', asyncHandler(createPlannedExpense))
+adminRouter.patch('/finance/planned/:id', asyncHandler(updatePlannedExpense))
+adminRouter.delete('/finance/planned/:id', asyncHandler(deletePlannedExpense))
 
 // Settings
 adminRouter.get('/settings', asyncHandler(getSettings))

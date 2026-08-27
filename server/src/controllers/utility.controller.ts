@@ -21,6 +21,7 @@ import {
   type TenantInput,
   type WaterAllocation,
 } from '../services/billing-engine.js'
+import { syncBillingRunExpense } from '../services/finance-sync.js'
 import { HttpError } from '../utils/http.js'
 import { compareNatural } from '../utils/sort.js'
 import type { SaveRunInput } from '../validation/utility.js'
@@ -1293,6 +1294,10 @@ export async function finalizeBillingRun(req: Request, res: Response) {
   })
   await run.save()
 
+  // The provider's bill is the house's expense. Record it now so Finance shows
+  // it the moment the run is finalized, not on the next Finance page load.
+  await syncBillingRunExpense(org, run._id)
+
   const fresh = await loadRunContext(run)
   res.json(await runResponse(run, fresh))
 }
@@ -1341,6 +1346,9 @@ export async function reopenBillingRun(req: Request, res: Response) {
     details: `${utilityBills.length} bills withdrawn`,
   })
   await run.save()
+
+  // The run is a draft again, so the expense it produced is voided with it.
+  await syncBillingRunExpense(org, run._id)
 
   const ctx = await loadRunContext(run)
   res.json(await runResponse(run, ctx))

@@ -23,6 +23,13 @@ import { AdminPropertyDetailPage } from '@/pages/admin/property-detail'
 import { AdminTenantsPage } from '@/pages/admin/tenants'
 import { AdminBillingPage } from '@/pages/admin/billing'
 import { AdminUtilitiesPage } from '@/pages/admin/utilities'
+import { FinanceLayout } from '@/pages/admin/finance/layout'
+import { FinanceOverviewPage } from '@/pages/admin/finance/overview'
+import { FinancePotsPage } from '@/pages/admin/finance/pots'
+import { FinanceTransactionsPage } from '@/pages/admin/finance/transactions'
+import { FinanceDebtsPage } from '@/pages/admin/finance/debts'
+import { FinancePlannedPage } from '@/pages/admin/finance/planned'
+import { FinanceReportsPage } from '@/pages/admin/finance/reports'
 import { AdminPaymentsPage } from '@/pages/admin/payments'
 import { AdminComplaintsPage } from '@/pages/admin/complaints'
 import { AdminNoticesPage } from '@/pages/admin/notices'
@@ -101,6 +108,18 @@ export const router = createBrowserRouter([
           { path: '/admin/tenants', element: <AdminTenantsPage /> },
           { path: '/admin/billing', element: <AdminBillingPage /> },
           { path: '/admin/utilities', element: <AdminUtilitiesPage /> },
+          {
+            path: '/admin/finance',
+            element: <FinanceLayout />,
+            children: [
+              { index: true, element: <FinanceOverviewPage /> },
+              { path: 'pots', element: <FinancePotsPage /> },
+              { path: 'transactions', element: <FinanceTransactionsPage /> },
+              { path: 'debts', element: <FinanceDebtsPage /> },
+              { path: 'planned', element: <FinancePlannedPage /> },
+              { path: 'reports', element: <FinanceReportsPage /> },
+            ],
+          },
           { path: '/admin/payments', element: <AdminPaymentsPage /> },
           { path: '/admin/complaints', element: <AdminComplaintsPage /> },
           { path: '/admin/notices', element: <AdminNoticesPage /> },
