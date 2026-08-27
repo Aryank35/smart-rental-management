@@ -1,67 +1,93 @@
 import { useNavigate } from 'react-router-dom'
-import { Download, MessageSquareWarning, Receipt, Wallet, type LucideIcon } from 'lucide-react'
+import { motion } from 'framer-motion'
 import { Card } from '@/components/ui/card'
+import { styleOf, type TenantCategory } from '@/features/tenant/categories'
+import { liftOnHover, popIn, riseIn, staggerGroup } from '@/lib/motion'
 import { toast } from '@/hooks/use-toast'
+import { cn } from '@/lib/utils'
 
 interface QuickAction {
   label: string
-  icon: LucideIcon
+  category: TenantCategory
   onClick: () => void
-  className: string
 }
 
+/**
+ * The four things a tenant most often comes here to do.
+ *
+ * Each wears the colour of the thing it leads to, so the shortcut and its
+ * destination are recognisably the same category — paying rent is the same
+ * blue as the Current Rent card above it.
+ */
 export function QuickActions() {
   const navigate = useNavigate()
 
   const actions: QuickAction[] = [
-    {
-      label: 'Pay Rent',
-      icon: Wallet,
-      onClick: () => navigate('/app/rent'),
-      className: 'bg-primary/10 text-primary',
-    },
+    { label: 'Pay Rent', category: 'rent', onClick: () => navigate('/app/rent') },
     {
       label: 'Raise Complaint',
-      icon: MessageSquareWarning,
+      category: 'complaint',
       onClick: () => navigate('/app/complaints'),
-      className: 'bg-info/10 text-info',
     },
     {
       label: 'Download Agreement',
-      icon: Download,
+      category: 'document',
       onClick: () => toast.info('Preparing your agreement download…'),
-      className: 'bg-success/10 text-success',
     },
-    {
-      label: 'View Bills',
-      icon: Receipt,
-      onClick: () => navigate('/app/bills'),
-      className: 'bg-warning/10 text-warning',
-    },
+    { label: 'View Bills', category: 'electricity', onClick: () => navigate('/app/bills') },
   ]
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {actions.map((action) => (
-        <Card
-          key={action.label}
-          role="button"
-          tabIndex={0}
-          onClick={action.onClick}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              action.onClick()
-            }
-          }}
-          className="flex cursor-pointer flex-col items-center gap-2 p-4 text-center transition-all hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className={`flex size-11 items-center justify-center rounded-full ${action.className}`}>
-            <action.icon className="size-5" />
-          </span>
-          <span className="text-xs font-medium leading-tight sm:text-sm">{action.label}</span>
-        </Card>
-      ))}
-    </div>
+    <motion.div
+      variants={staggerGroup(0.05)}
+      initial="hidden"
+      animate="show"
+      className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+    >
+      {actions.map((action) => {
+        const style = styleOf(action.category)
+        const Icon = style.icon
+        return (
+          <motion.div key={action.label} variants={riseIn} {...liftOnHover}>
+            <Card
+              role="button"
+              tabIndex={0}
+              onClick={action.onClick}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  action.onClick()
+                }
+              }}
+              className={cn(
+                'group relative flex h-full cursor-pointer flex-col items-center gap-2 overflow-hidden p-4 text-center transition-colors hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                style.hoverBorder
+              )}
+            >
+              {/* The category's colour rises to meet the pointer. */}
+              <span
+                aria-hidden
+                className={cn(
+                  'pointer-events-none absolute inset-0 bg-gradient-to-t to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100',
+                  style.wash
+                )}
+              />
+              <motion.span
+                variants={popIn}
+                className={cn(
+                  'relative flex size-11 items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-110',
+                  style.chip
+                )}
+              >
+                <Icon className="size-5" />
+              </motion.span>
+              <span className="relative text-xs font-medium leading-tight sm:text-sm">
+                {action.label}
+              </span>
+            </Card>
+          </motion.div>
+        )
+      })}
+    </motion.div>
   )
 }

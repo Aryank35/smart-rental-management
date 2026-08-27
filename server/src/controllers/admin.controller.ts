@@ -15,6 +15,7 @@ import { Staff } from '../models/Staff.js'
 import { Collection, type CollectionDoc } from '../models/Collection.js'
 import { User } from '../models/User.js'
 import { syncBillTransactions } from '../services/finance-sync.js'
+import { syncTaskFromComplaint } from '../services/task-sync.js'
 import { HttpError } from '../utils/http.js'
 import { compareNatural } from '../utils/sort.js'
 import {
@@ -982,6 +983,11 @@ export async function updateComplaint(req: Request, res: Response) {
   if (input.resolutionNote !== undefined) complaint.resolutionNote = input.resolutionNote
   complaint.updatedAt = new Date()
   await complaint.save()
+
+  // The to-do this complaint raised follows it, so a problem marked resolved
+  // here does not sit on the owner's list as an outstanding job.
+  await syncTaskFromComplaint(org, complaint._id)
+
   res.json({ id: complaint._id.toString() })
 }
 

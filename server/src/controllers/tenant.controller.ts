@@ -8,6 +8,7 @@ import { DocumentModel } from '../models/Document.js'
 import { Organization } from '../models/Organization.js'
 import { Collection } from '../models/Collection.js'
 import { User } from '../models/User.js'
+import { syncTaskFromComplaint } from '../services/task-sync.js'
 import { HttpError } from '../utils/http.js'
 import { tenantDocumentSchema } from '../validation/utility.js'
 
@@ -355,6 +356,16 @@ export async function createComplaint(req: Request, res: Response) {
     raisedAt: now,
     updatedAt: now,
   })
+
+  // A reported problem is a job somebody has to do, so it lands on the owner's
+  // to-do list straight away rather than waiting to be copied across by hand.
+  try {
+    await syncTaskFromComplaint(tenancy.org, complaint._id)
+  } catch (err) {
+    // The tenant's complaint is recorded either way; the sweep on the Tasks
+    // screen will pick this up.
+    console.warn('Could not raise a task for the complaint:', err)
+  }
 
   res.status(201).json({
     id: complaint._id.toString(),

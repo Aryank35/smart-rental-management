@@ -6,6 +6,7 @@ import {
   FileText,
   HandCoins,
   LayoutDashboard,
+  ListTodo,
   MessageSquareWarning,
   PiggyBank,
   Receipt,
@@ -74,6 +75,7 @@ export const adminNav: NavSection[] = [
   {
     title: 'Operations',
     items: [
+      { label: 'To-do', to: '/admin/tasks', icon: ListTodo },
       { label: 'Payments', to: '/admin/payments', icon: Receipt },
       {
         label: 'Complaints',

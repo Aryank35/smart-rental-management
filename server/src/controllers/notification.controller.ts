@@ -4,9 +4,11 @@ import { Bill, effectiveStatus } from '../models/Bill.js'
 import { Complaint } from '../models/Complaint.js'
 import { DocumentModel } from '../models/Document.js'
 import { Notice } from '../models/Notice.js'
+import { Task } from '../models/Task.js'
 import { Tenancy } from '../models/Tenancy.js'
 import { User } from '../models/User.js'
 import { UtilityBill } from '../models/UtilityBill.js'
+import { dueState, reminderDue } from '../services/task-rules.js'
 import { HttpError } from '../utils/http.js'
 
 /**
@@ -28,6 +30,7 @@ export type NotificationKind =
   | 'bill-overdue'
   | 'utility-bill'
   | 'document'
+  | 'task'
 
 interface FeedItem {
   /** Stable across requests, so read state sticks to the right item. */
@@ -54,12 +57,15 @@ function since() {
 /** The landlord's feed: money in, problems raised, people and bills. */
 async function adminFeed(org: Types.ObjectId): Promise<FeedItem[]> {
   const from = since()
-  const [paid, complaints, tenancies, notices, unpaid] = await Promise.all([
+  const [paid, complaints, tenancies, notices, unpaid, tasks] = await Promise.all([
     Bill.find({ org, paidOn: { $gte: from } }).sort({ paidOn: -1 }).limit(MAX_ITEMS),
     Complaint.find({ org, raisedAt: { $gte: from } }).sort({ raisedAt: -1 }).limit(MAX_ITEMS),
     Tenancy.find({ org, createdAt: { $gte: from } }).sort({ createdAt: -1 }).limit(MAX_ITEMS),
     Notice.find({ org, date: { $gte: from } }).sort({ date: -1 }).limit(MAX_ITEMS),
     Bill.find({ org, paidOn: null }).sort({ dueDate: 1 }).limit(200),
+    Task.find({ org, archivedAt: null, status: { $in: ['todo', 'in-progress'] } })
+      .sort({ dueDate: 1 })
+      .limit(200),
   ])
 
   const userIds = [
@@ -139,6 +145,41 @@ async function adminFeed(org: Types.ObjectId): Promise<FeedItem[]> {
       } tenant(s).`,
       at: newest.toISOString(),
       href: '/admin/billing',
+    })
+  }
+
+  // Task reminders. A to-do earns a place in the feed when it is late, due
+  // today, or its reminder has come round — the three moments the owner asked
+  // to be told about. Anything further off stays on the Tasks screen.
+  const now = new Date()
+  for (const task of tasks) {
+    const row = {
+      id: task._id.toString(),
+      status: task.status,
+      priority: task.priority,
+      dueDate: task.dueDate ?? null,
+      remindAt: task.remindAt ?? null,
+    }
+    const state = dueState(row, now)
+    const reminded = reminderDue(row, now)
+    if (state !== 'overdue' && state !== 'today' && !reminded) continue
+
+    items.push({
+      // The state is part of the id so a task going from "due" to "overdue"
+      // shows up again rather than staying quietly marked read.
+      id: `task:${task._id.toString()}:${state}${reminded ? ':remind' : ''}`,
+      kind: 'task',
+      title:
+        state === 'overdue'
+          ? 'To-do overdue'
+          : state === 'today'
+            ? 'To-do due today'
+            : 'Reminder',
+      description: `${task.title}${
+        task.source === 'complaint' ? ' — raised from a tenant complaint.' : '.'
+      }`,
+      at: (task.remindAt ?? task.dueDate ?? task.createdAt).toISOString(),
+      href: '/admin/tasks',
     })
   }
 

@@ -97,6 +97,20 @@ import {
   updateTransaction,
   voidTransaction,
 } from '../controllers/finance.controller.js'
+import {
+  addChecklistItem,
+  bulkUpdateTasks,
+  createTask,
+  deleteChecklistItem,
+  deleteTask,
+  getTask,
+  listTasks,
+  reorderTasks,
+  setTaskStatus,
+  snoozeTask,
+  toggleChecklistItem,
+  updateTask,
+} from '../controllers/task.controller.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { asyncHandler } from '../utils/http.js'
 
@@ -220,6 +234,21 @@ adminRouter.get('/finance/planned', asyncHandler(listPlannedExpenses))
 adminRouter.post('/finance/planned', asyncHandler(createPlannedExpense))
 adminRouter.patch('/finance/planned/:id', asyncHandler(updatePlannedExpense))
 adminRouter.delete('/finance/planned/:id', asyncHandler(deletePlannedExpense))
+
+// To-do list — the owner's own tasks, plus the ones tenants' complaints raise
+adminRouter.get('/tasks', asyncHandler(listTasks))
+adminRouter.post('/tasks', asyncHandler(createTask))
+// Before '/tasks/:id' so these are never read as task ids.
+adminRouter.post('/tasks/reorder', asyncHandler(reorderTasks))
+adminRouter.post('/tasks/bulk', asyncHandler(bulkUpdateTasks))
+adminRouter.get('/tasks/:id', asyncHandler(getTask))
+adminRouter.patch('/tasks/:id', asyncHandler(updateTask))
+adminRouter.delete('/tasks/:id', asyncHandler(deleteTask))
+adminRouter.post('/tasks/:id/status', asyncHandler(setTaskStatus))
+adminRouter.post('/tasks/:id/snooze', asyncHandler(snoozeTask))
+adminRouter.post('/tasks/:id/checklist', asyncHandler(addChecklistItem))
+adminRouter.patch('/tasks/:id/checklist/:itemId', asyncHandler(toggleChecklistItem))
+adminRouter.delete('/tasks/:id/checklist/:itemId', asyncHandler(deleteChecklistItem))
 
 // Settings
 adminRouter.get('/settings', asyncHandler(getSettings))

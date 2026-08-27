@@ -1,14 +1,16 @@
+import { motion } from 'framer-motion'
 import { ArrowDownLeft, Receipt } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { WidgetCard } from './widget-card'
+import { rowIn, staggerGroup } from '@/lib/motion'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { paymentStatusBadge } from '@/features/tenant/utils'
 import type { PaymentRecord } from '@/features/tenant/types'
 
 export function RecentPayments({ payments }: { payments: PaymentRecord[] }) {
   return (
-    <WidgetCard title="Recent Payments" viewAllTo="/app/payments">
+    <WidgetCard title="Recent Payments" category="paid" viewAllTo="/app/payments">
       {payments.length === 0 ? (
         <EmptyState
           icon={Receipt}
@@ -17,11 +19,20 @@ export function RecentPayments({ payments }: { payments: PaymentRecord[] }) {
           className="border-0 py-6"
         />
       ) : (
-        <ul className="divide-y divide-border">
+        <motion.ul
+          variants={staggerGroup(0.05, 0.12)}
+          initial="hidden"
+          animate="show"
+          className="divide-y divide-border"
+        >
           {payments.map((p) => {
             const badge = paymentStatusBadge(p.status)
             return (
-              <li key={p.id} className="flex items-center gap-3 py-3 first:pt-0">
+              <motion.li
+                key={p.id}
+                variants={rowIn}
+                className="flex items-center gap-3 py-3 first:pt-0"
+              >
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
                   <ArrowDownLeft className="size-4" />
                 </span>
@@ -37,10 +48,10 @@ export function RecentPayments({ payments }: { payments: PaymentRecord[] }) {
                     {badge.label}
                   </Badge>
                 </div>
-              </li>
+              </motion.li>
             )
           })}
-        </ul>
+        </motion.ul>
       )}
     </WidgetCard>
   )
