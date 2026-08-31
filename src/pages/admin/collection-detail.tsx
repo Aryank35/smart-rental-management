@@ -55,7 +55,7 @@ import {
   type RecordEntryInput,
 } from '@/features/admin/schemas'
 import type { ContributionEntry, ContributionRole } from '@/features/admin/types'
-import { collectionCategoryLabels, collectionStatusBadge } from '@/features/admin/utils'
+import { collectionCategoryLabels, collectionStatusBadge, tenantLabel } from '@/features/admin/utils'
 import { toast } from '@/hooks/use-toast'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { ErrorState, StatCard } from './components/admin-ui'
@@ -566,7 +566,7 @@ function AddContributorModal({
                 {!ownerPresent && <SelectItem value="owner">Owner (me)</SelectItem>}
                 {available.map((t) => (
                   <SelectItem key={t.userId} value={t.userId}>
-                    {t.name} · {t.roomNumber}
+                    {tenantLabel(t)} · {t.roomNumber}
                   </SelectItem>
                 ))}
                 <SelectItem value="guest">Guest (someone else)</SelectItem>

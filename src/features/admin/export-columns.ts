@@ -21,6 +21,7 @@ import type {
 
 export const TENANT_COLUMNS: ExportColumn<TenantRow>[] = [
   { header: 'Name', value: (t) => t.name, width: 24 },
+  { header: 'Reference name', value: (t) => t.referenceName, width: 20 },
   { header: 'Email', value: (t) => t.email, width: 28 },
   { header: 'Phone', value: (t) => t.phone },
   { header: 'Property', value: (t) => t.propertyName, width: 22 },

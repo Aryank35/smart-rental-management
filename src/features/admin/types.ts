@@ -101,6 +101,8 @@ export interface TenantRow {
   id: string
   userId: string
   name: string
+  /** The owner's private nickname for them. Never shown to the tenant. */
+  referenceName: string
   email: string
   phone: string
   status: 'active' | 'inactive'
@@ -118,6 +120,8 @@ export interface TenantDetail {
   id: string
   userId: string
   name: string
+  /** The owner's private nickname for them. Never shown to the tenant. */
+  referenceName: string
   email: string
   phone: string
   status: 'active' | 'inactive'
@@ -179,6 +183,7 @@ export interface TenantDetail {
 export interface TenantOption {
   userId: string
   name: string
+  referenceName: string
   roomNumber: string
   propertyName: string
   monthlyRent: number

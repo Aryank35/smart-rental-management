@@ -41,7 +41,7 @@ import { createCollection, type ParticipantPayload } from '@/features/admin/api'
 import { adminKeys, useCollections, useTenantOptions } from '@/features/admin/queries'
 import { collectionSchema, type CollectionInput } from '@/features/admin/schemas'
 import type { CollectionRow } from '@/features/admin/types'
-import { collectionCategoryLabels, collectionStatusBadge } from '@/features/admin/utils'
+import { collectionCategoryLabels, collectionStatusBadge, tenantLabel } from '@/features/admin/utils'
 import { toast } from '@/hooks/use-toast'
 import { cn, formatCurrency, formatDate } from '@/lib/utils'
 import { ErrorState, StatCard } from './components/admin-ui'
@@ -408,7 +408,7 @@ function CollectionFormModal({
                       <span className="flex min-w-0 items-center gap-2 text-sm">
                         <Checkbox checked={checked} onCheckedChange={() => toggleTenant(t.userId)} />
                         <span className="min-w-0">
-                          <span className="block truncate">{t.name}</span>
+                          <span className="block truncate">{tenantLabel(t)}</span>
                           <span className="block truncate text-xs text-muted-foreground">
                             {t.propertyName} · {t.roomNumber}
                           </span>

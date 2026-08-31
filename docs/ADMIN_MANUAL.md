@@ -93,6 +93,22 @@ Think of it as: **Property** (a building) → contains **Units** (rooms/flats yo
    - generates their **first month's rent bill**.
 5. Give the tenant their email + temporary password. They can change the password later.
 
+### Reference name — what *you* call them
+
+Every tenant can carry an optional **reference name**: the name you actually think in —
+"Sharma ji", "the corner shop", "101 uncle" — rather than the one on their ID.
+
+- Set it when you add a tenant, or later from **Edit details**. Leave it blank if you do not want one.
+- It shows as a chip beside their real name in the Tenants list, and comes first in every picker
+  where you choose a tenant (raising a bill, adding someone to a collection), with their legal
+  name in brackets so the right person is never in doubt.
+- **Searching finds it** — type "Sharma" and the tenant comes up.
+- It is included in the Tenants export, and in the tenant import sheet as a `referenceName` column.
+
+> **Only you ever see it.** It is stored against the tenancy rather than against their account,
+> and no tenant-facing screen, no notification and no API response includes it — so whatever you
+> call them privately stays private.
+
 ### View a tenant
 - Click **View** on any tenant row to open a panel with their contact details, rent,
   deposit, agreement dates, **bills**, **complaints**, their **sub-meter** (and the reading

@@ -54,6 +54,7 @@ export const IMPORT_COLUMNS: Record<ImportKind, { key: string; label: string; re
     ],
     tenants: [
       { key: 'name', label: 'Tenant name', required: true },
+      { key: 'referenceName', label: 'Reference name (your own nickname)' },
       { key: 'phone', label: 'Phone', required: true },
       { key: 'email', label: 'Email' },
       { key: 'propertyName', label: 'Property name', required: true },
@@ -175,6 +176,7 @@ async function judge(
     const unitLabel = text(raw.unitLabel)
     const values = {
       name,
+      referenceName: text(raw.referenceName),
       phone,
       email,
       propertyName,
@@ -333,6 +335,7 @@ export async function commitImport(req: Request, res: Response) {
       await Tenancy.create({
         user: user._id,
         org,
+        referenceName: String(v.values.referenceName ?? ''),
         property: property._id,
         unit: unit._id,
         propertyName: property.name,

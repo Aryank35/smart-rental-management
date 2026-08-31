@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatCurrency, formatDate, pdfCurrency, pdfText } from '@/lib/utils'
 import type { Agreement } from './types'
 
 /**
@@ -146,6 +146,18 @@ function SignatureBlock({
  */
 export function downloadAgreementPDF(agreement: Agreement) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
+
+  /**
+   * Every string bound for the page goes through `put` or `wrap`, never
+   * `doc.text` directly, so a glyph the built-in fonts cannot draw — a rupee
+   * sign, most of all — cannot reach the page through a call site that forgot
+   * to sanitise it. `wrap` sanitises before measuring, so line breaks are
+   * computed on the text that actually gets drawn.
+   */
+  const put = (text: string, x: number, y: number, opts?: Parameters<typeof doc.text>[3]) =>
+    doc.text(pdfText(text), x, y, opts)
+  const wrap = (text: string, w: number) => doc.splitTextToSize(pdfText(text), w) as string[]
+
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
   const left = 56
@@ -164,7 +176,7 @@ export function downloadAgreementPDF(agreement: Agreement) {
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(size)
     doc.setTextColor(15, 23, 42)
-    doc.text(text, left, y)
+    put(text, left, y)
     y += size + 8
   }
 
@@ -172,10 +184,10 @@ export function downloadAgreementPDF(agreement: Agreement) {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(10)
     doc.setTextColor(51, 65, 85)
-    const lines = doc.splitTextToSize(text, width) as string[]
+    const lines = wrap(text, width)
     for (const line of lines) {
       room(16)
-      doc.text(line, left, y)
+      put(line, left, y)
       y += 14
     }
     y += 6
@@ -186,12 +198,12 @@ export function downloadAgreementPDF(agreement: Agreement) {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(16)
   doc.setTextColor(15, 23, 42)
-  doc.text('RENTAL AGREEMENT', pageWidth / 2, y, { align: 'center' })
+  put('RENTAL AGREEMENT', pageWidth / 2, y, { align: 'center' })
   y += 20
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100, 116, 139)
-  doc.text(agreement.reference, pageWidth / 2, y, { align: 'center' })
+  put(agreement.reference, pageWidth / 2, y, { align: 'center' })
   y += 28
 
   paragraph(
@@ -209,8 +221,8 @@ export function downloadAgreementPDF(agreement: Agreement) {
 
   heading('2. Term and rent')
   const rows: [string, string][] = [
-    ['Monthly rent', formatCurrency(t.monthlyRent)],
-    ['Security deposit', formatCurrency(t.securityDeposit)],
+    ['Monthly rent', pdfCurrency(t.monthlyRent)],
+    ['Security deposit', pdfCurrency(t.securityDeposit)],
     ['Term begins', t.startDate ? formatDate(t.startDate) : '—'],
     ['Term ends', t.endDate ? formatDate(t.endDate) : '—'],
     ['Rent due', `Day ${t.dueDayOfMonth} of each month`],
@@ -229,10 +241,10 @@ export function downloadAgreementPDF(agreement: Agreement) {
     room(18)
     doc.setFont('helvetica', 'normal')
     doc.setTextColor(100, 116, 139)
-    doc.text(label, left, y)
+    put(label, left, y)
     doc.setFont('helvetica', 'bold')
     doc.setTextColor(15, 23, 42)
-    doc.text(value, left + width, y, { align: 'right' })
+    put(value, left + width, y, { align: 'right' })
     y += 16
   }
   y += 10
@@ -253,15 +265,15 @@ export function downloadAgreementPDF(agreement: Agreement) {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)
     doc.setTextColor(100, 116, 139)
-    doc.text(role.toUpperCase(), x, y)
+    put(role.toUpperCase(), x, y)
     doc.setFontSize(13)
     doc.setTextColor(at ? 15 : 148, at ? 23 : 163, at ? 42 : 184)
     doc.setFont('helvetica', at ? 'bolditalic' : 'normal')
-    doc.text(name || expected || '—', x, y + 20)
+    put(name || expected || '—', x, y + 20)
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)
     doc.setTextColor(100, 116, 139)
-    doc.text(at ? `Signed ${formatDate(at)}` : 'Not yet signed', x, y + 36)
+    put(at ? `Signed ${formatDate(at)}` : 'Not yet signed', x, y + 36)
   }
 
   signature(
@@ -283,12 +295,12 @@ export function downloadAgreementPDF(agreement: Agreement) {
   room(50)
   doc.setFontSize(7.5)
   doc.setTextColor(148, 163, 184)
-  const note = doc.splitTextToSize(
+  const note = wrap(
     'Accepted electronically. Each party’s typed name, the date and time of acceptance and the network address it was submitted from are recorded against this agreement. Stamping and registration, where local law requires them, remain the responsibility of the parties.',
     width
-  ) as string[]
+  )
   for (const line of note) {
-    doc.text(line, left, y)
+    put(line, left, y)
     y += 10
   }
 

@@ -343,6 +343,7 @@ export async function listTenants(req: Request, res: Response) {
         id: t._id.toString(),
         userId: t.user.toString(),
         name: user?.name ?? 'Unknown',
+        referenceName: t.referenceName ?? '',
         email: user?.email ?? '',
         phone: user?.phone ?? '',
         status: user?.status ?? 'active',
@@ -403,6 +404,7 @@ export async function createTenant(req: Request, res: Response) {
     org,
     property: unit.property,
     unit: unit._id,
+    referenceName: input.referenceName ?? '',
     propertyName: property?.name ?? 'Property',
     roomNumber: unit.label,
     floor: unit.floor,
@@ -507,6 +509,7 @@ export async function getTenant(req: Request, res: Response) {
     id: tenancy._id.toString(),
     userId: tenancy.user.toString(),
     name: user?.name ?? '',
+    referenceName: tenancy.referenceName ?? '',
     email: user?.email ?? '',
     phone: user?.phone ?? '',
     status: user?.status ?? 'active',
@@ -652,6 +655,7 @@ export async function updateTenant(req: Request, res: Response) {
 
   if (input.monthlyRent !== undefined) tenancy.monthlyRent = input.monthlyRent
   if (input.securityDeposit !== undefined) tenancy.securityDeposit = input.securityDeposit
+  if (input.referenceName !== undefined) tenancy.referenceName = input.referenceName
   tenancy.movedInAt = movedInAt
   tenancy.agreementEndsAt = agreementEndsAt
   await tenancy.save()
@@ -1240,6 +1244,7 @@ export async function tenantOptions(req: Request, res: Response) {
     tenancies.map((t) => ({
       userId: t.user.toString(),
       name: byId.get(t.user.toString())?.name ?? 'Tenant',
+      referenceName: t.referenceName ?? '',
       roomNumber: t.roomNumber,
       propertyName: t.propertyName,
       monthlyRent: t.monthlyRent,

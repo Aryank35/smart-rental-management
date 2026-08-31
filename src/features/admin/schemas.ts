@@ -42,6 +42,8 @@ export const tenantSchema = z.object({
   monthlyRent: z.coerce.number().min(0).max(10000000).optional(),
   agreementMonths: z.coerce.number().int().min(1).max(120),
   occupation: z.string().trim().max(80).optional(),
+  /** What you call them. Optional, private to you, and easy to change later. */
+  referenceName: z.string().trim().max(40).optional(),
   /** Electricity sub-meter on the unit — optional, addable later in Utilities. */
   subMeterLabel: z.string().trim().max(40).optional(),
   /** Baseline reading: the starting point, never charged as consumption. */
@@ -60,6 +62,7 @@ export const tenantUpdateSchema = z
     email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
     phone,
     occupation: z.string().trim().max(80).optional().or(z.literal('')),
+    referenceName: z.string().trim().max(40).optional().or(z.literal('')),
     /** Blank only for the odd tenancy with no unit attached; never cleared here. */
     unitId: z.string().optional(),
     monthlyRent: z.coerce.number().min(0, 'Rent is required').max(10000000),

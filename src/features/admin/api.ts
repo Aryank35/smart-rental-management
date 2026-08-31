@@ -64,6 +64,8 @@ export interface TenantUpdatePayload {
   email?: string
   phone?: string
   occupation?: string
+  /** The owner's private nickname for them. '' clears it. */
+  referenceName?: string
   status?: 'active' | 'inactive'
   unitId?: string
   monthlyRent?: number

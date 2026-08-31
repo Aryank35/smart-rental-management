@@ -100,7 +100,10 @@ export function AdminTenantsPage() {
     const q = query.trim().toLowerCase()
     if (!q) return rows
     return rows.filter((t) =>
-      [t.name, t.email, t.phone, t.propertyName, t.roomNumber].join(' ').toLowerCase().includes(q)
+      [t.name, t.referenceName, t.email, t.phone, t.propertyName, t.roomNumber]
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
     )
   }, [tenants.data, query])
 
@@ -193,7 +196,14 @@ export function AdminTenantsPage() {
                       {filtered.map((t) => (
                         <TableRow key={t.id}>
                           <TableCell>
-                            <p className="font-medium">{t.name}</p>
+                            <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                              {t.name}
+                              {t.referenceName && (
+                                <Badge variant="secondary" className="font-normal">
+                                  {t.referenceName}
+                                </Badge>
+                              )}
+                            </p>
                             <p className="text-xs text-muted-foreground">{t.email || t.phone}</p>
                           </TableCell>
                           <TableCell className="hidden text-sm md:table-cell">
@@ -372,6 +382,15 @@ function CreateTenantModal({
             </FormField>
           </div>
 
+          <FormField
+            label="Reference name"
+            htmlFor="referenceName"
+            error={errors.referenceName?.message}
+            hint="Optional — what you call them. Only you ever see it."
+          >
+            <Input id="referenceName" placeholder="Sharma ji" {...register('referenceName')} />
+          </FormField>
+
           <FormField label="Occupation" htmlFor="occupation" error={errors.occupation?.message}>
             <Input id="occupation" placeholder="Software Engineer" {...register('occupation')} />
           </FormField>
@@ -518,6 +537,7 @@ function TenantDetailDrawer({ id, onClose }: { id: string | null; onClose: () =>
               <Info label="Moved in" value={formatDate(tenant.data.movedInAt)} />
               <Info label="Agreement ends" value={formatDate(tenant.data.agreementEndsAt)} />
               <Info label="Occupation" value={tenant.data.occupation || '—'} />
+              <Info label="You call them" value={tenant.data.referenceName || '—'} />
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -787,6 +807,7 @@ function EditTenantModal({
       email: tenant.email,
       phone: tenant.phone,
       occupation: tenant.occupation ?? '',
+      referenceName: tenant.referenceName ?? '',
       unitId: tenant.unitId ?? '',
       monthlyRent: tenant.monthlyRent,
       securityDeposit: tenant.securityDeposit,
@@ -821,6 +842,7 @@ function EditTenantModal({
         email: d.email ?? '',
         phone: d.phone,
         occupation: d.occupation ?? '',
+        referenceName: d.referenceName ?? '',
         monthlyRent: d.monthlyRent,
         securityDeposit: d.securityDeposit,
         movedInAt: d.movedInAt,
@@ -953,6 +975,15 @@ function EditTenantModal({
               />
             </FormField>
           </div>
+
+          <FormField
+            label="Reference name"
+            htmlFor="edit-referenceName"
+            error={errors.referenceName?.message}
+            hint="Optional — what you call them. Only you ever see it."
+          >
+            <Input id="edit-referenceName" placeholder="Sharma ji" {...register('referenceName')} />
+          </FormField>
 
           <FormField label="Occupation" htmlFor="edit-occupation" error={errors.occupation?.message}>
             <Input id="edit-occupation" placeholder="Software Engineer" {...register('occupation')} />

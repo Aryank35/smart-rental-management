@@ -6,6 +6,16 @@ const tenancySchema = new Schema(
     org: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
     property: { type: Schema.Types.ObjectId, ref: 'Property', index: true },
     unit: { type: Schema.Types.ObjectId, ref: 'Unit', index: true },
+    /**
+      * The owner's own name for this tenant — "Sharma ji", "the corner shop".
+      *
+      * Private to the landlord: it lives on the tenancy rather than on the User
+      * so the tenant never sees whatever their landlord calls them, and every
+      * tenant-facing response builds its fields explicitly rather than spreading
+      * this document.
+      */
+     referenceName: { type: String, default: '', trim: true },
+
     // Denormalized for tenant-facing display (kept in sync when unit is assigned).
     propertyName: { type: String, required: true },
     roomNumber: { type: String, required: true },

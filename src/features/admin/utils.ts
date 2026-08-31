@@ -118,3 +118,14 @@ export function formatBytes(bytes: number) {
   const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
   return `${(bytes / Math.pow(1024, i)).toFixed(i ? 1 : 0)} ${units[i]}`
 }
+
+/**
+ * How a tenant reads in a picker.
+ *
+ * The owner's own reference name comes first when there is one — it is the
+ * name they actually think in — with the legal name kept beside it so the
+ * right person is still unambiguous on a bill or an agreement.
+ */
+export function tenantLabel(tenant: { name: string; referenceName?: string }) {
+  return tenant.referenceName ? `${tenant.referenceName} (${tenant.name})` : tenant.name
+}

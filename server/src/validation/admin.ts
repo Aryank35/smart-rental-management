@@ -60,6 +60,8 @@ export const createTenantSchema = z.object({
   monthlyRent: z.coerce.number().min(0).max(10000000).optional(),
   securityDeposit: z.coerce.number().min(0).max(10000000).optional(),
   occupation: z.string().trim().max(80).optional(),
+  /** The owner's private nickname for this tenant. Never shown to them. */
+  referenceName: z.string().trim().max(40).optional(),
   /** Generate the first (current-month) rent bill on creation. */
   generateFirstRent: z.boolean().default(true),
   /** Electricity sub-meter fitted to the tenant's unit, if any. */
@@ -83,6 +85,7 @@ export const updateTenantSchema = z.object({
   email: z.union([z.literal(''), z.string().trim().toLowerCase().email()]).optional(),
   phone: phoneField.optional(),
   occupation: z.string().trim().max(80).optional(),
+  referenceName: z.string().trim().max(40).optional(),
   status: z.enum(['active', 'inactive']).optional(),
   monthlyRent: z.coerce.number().min(0).max(10000000).optional(),
   securityDeposit: z.coerce.number().min(0).max(10000000).optional(),

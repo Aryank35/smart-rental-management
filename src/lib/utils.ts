@@ -95,3 +95,32 @@ export function relativeTime(value: string | Date) {
 
   return formatDate(value)
 }
+
+/**
+ * Text on its way into a jsPDF page, with glyphs the built-in fonts cannot
+ * draw swapped for ones they can.
+ *
+ * jsPDF's standard fonts are WinAnsi-encoded and ₹ (U+20B9) is not in that
+ * character set, so a rupee sign lands on the page as a stray superscript mark
+ * — "₹12,200" prints as "¹2,200". Embedding a full Unicode font for one glyph
+ * would add hundreds of kilobytes to the bundle, so amounts read as
+ * "Rs. 12200" on paper instead.
+ *
+ * Only the glyphs are swapped. Commas are left alone, because this same
+ * sanitiser runs over addresses and clause prose, where a comma is
+ * punctuation rather than digit grouping.
+ */
+export function pdfText(text: string) {
+  return text.replace(/\u20B9\s*/g, 'Rs. ').replace(/[\u00A0\u202F]/g, ' ')
+}
+
+/**
+ * An amount for a PDF page: "Rs. 12200".
+ *
+ * Digit grouping is dropped at the formatting step rather than stripped from
+ * the finished string, because a blanket comma strip would also flatten the
+ * address and the clause prose the same document is built from.
+ */
+export function pdfCurrency(amount: number) {
+  return pdfText(formatCurrency(amount, { useGrouping: false }))
+}

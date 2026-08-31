@@ -55,7 +55,7 @@ import { adminKeys, useBills, useTenantOptions } from '@/features/admin/queries'
 import { billSchema, type BillInput } from '@/features/admin/schemas'
 import type { BillRow } from '@/features/admin/types'
 import type { PaymentMethod } from '@/features/tenant/types'
-import { billTypeLabels, groupBy } from '@/features/admin/utils'
+import { billTypeLabels, groupBy, tenantLabel } from '@/features/admin/utils'
 import { paymentStatusBadge } from '@/features/tenant/utils'
 import { toast } from '@/hooks/use-toast'
 import { formatCurrency, formatDate } from '@/lib/utils'
@@ -490,7 +490,7 @@ function BillFormModal({
               <SelectContent>
                 {tenants.map((t) => (
                   <SelectItem key={t.userId} value={t.userId}>
-                    {t.name} — {t.propertyName} · {t.roomNumber}
+                    {tenantLabel(t)} — {t.propertyName} · {t.roomNumber}
                   </SelectItem>
                 ))}
               </SelectContent>
