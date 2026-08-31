@@ -17,6 +17,9 @@ import {
   ModalTitle,
 } from '@/components/ui/modal'
 import { PageContainer } from '@/components/layout/page-container'
+import { ExportMenu } from '@/components/ui/export-menu'
+import { exportFilename } from '@/lib/export'
+import { DOCUMENT_COLUMNS } from '@/features/admin/export-columns'
 import {
   Select,
   SelectContent,
@@ -97,10 +100,20 @@ export function AdminDocumentsPage() {
       title="Documents"
       description="Share agreements, receipts, and files with your tenants."
       actions={
-        <Button onClick={() => setOpen(true)}>
-          <Upload className="size-4" />
-          Upload
-        </Button>
+        <div className="flex gap-2">
+          <ExportMenu
+            rows={documents.data ?? []}
+            columns={DOCUMENT_COLUMNS}
+            meta={{
+              filename: exportFilename('documents'),
+              title: 'Documents',
+            }}
+          />
+          <Button onClick={() => setOpen(true)}>
+            <Upload className="size-4" />
+            Upload
+          </Button>
+        </div>
       }
     >
       {documents.isError ? (

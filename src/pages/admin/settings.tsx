@@ -25,6 +25,7 @@ import {
 import { useAuthStore } from '@/stores/auth-store'
 import { toast } from '@/hooks/use-toast'
 import { ErrorState } from './components/admin-ui'
+import { PlanCard } from './components/plan-card'
 
 export function AdminSettingsPage() {
   const settings = useSettings()
@@ -40,6 +41,7 @@ export function AdminSettingsPage() {
         </div>
       ) : (
         <div className="space-y-6">
+          <PlanCard />
           <OrgSettingsForm
             defaults={{
               name: settings.data.name,

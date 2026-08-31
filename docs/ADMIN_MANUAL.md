@@ -106,6 +106,109 @@ Think of it as: **Property** (a building) → contains **Units** (rooms/flats yo
 
 ---
 
+---
+
+## Online rental agreements
+
+Sidebar → **Agreements**. Draft the agreement, sign it, and your tenant accepts it in their own
+portal — no printing, no chasing a signature in person.
+
+### Draft it
+1. **New agreement** → pick the tenant. Their rent, deposit, dates and due day are filled in from
+   their tenancy, so nothing is retyped.
+2. Set the notice period, any lock-in, who pays the electricity and whether maintenance is included.
+3. The **Clauses** tab arrives pre-written in plain words. Edit any of them, reorder them, add your
+   own, or clear them all to start from scratch.
+
+### Sign and send
+Type your full name to sign as the landlord. The agreement then appears in the tenant's portal
+under **Agreement**.
+
+### What the tenant does
+They read the whole document on screen — not behind a download — tick that they have read it, and
+type their own full name to sign. The name has to match the one on the agreement. If something is
+wrong they can **send it back** with a note instead, which returns it to you as a draft to revise.
+
+### After signing
+- Both parties can download a PDF at any time.
+- A signed agreement is **locked** — end it and issue a new one rather than editing it, so the
+  copy your tenant holds can never quietly differ from yours.
+- **End agreement** needs a reason. The tenant keeps their signed copy either way; their tenancy,
+  rent and bills are not affected.
+- Every step — drafted, sent, edited, signed, ended — is listed in the agreement's history with who
+  did it and when.
+
+### What the signature is, honestly
+It records the typed name, the date and time, and the network address it was submitted from. That
+is the same standard as an online acceptance anywhere else, and the document says so on its face.
+Stamping and registration, where your local law requires them, remain your responsibility.
+
+---
+
+## Exporting your data
+
+Every list — tenants, bills, payments, properties, complaints, staff, notices, documents and
+agreements — has an **Export** button offering **Excel**, **Google Sheets**, **CSV** and **PDF**.
+
+It exports what you are looking at, after any search or filter you have applied. Amounts come out
+as plain numbers and dates in `YYYY-MM-DD`, so your spreadsheet can total and sort them without a
+fight.
+
+Google Sheets copies the rows and opens a blank sheet — press Ctrl+V (⌘V) to paste them in.
+
+---
+
+## Importing an existing portfolio
+
+Sidebar → **Import**. Bring a whole portfolio in from a spreadsheet rather than typing it.
+
+Import in three passes, in this order — units attach to a property by name, and tenants attach to
+a unit:
+
+1. **Properties** 2. **Units** 3. **Tenants**
+
+Download the template for each, or paste your columns straight from Excel or Google Sheets. Column
+headers are matched loosely, so `Property Name`, `property_name` and `propertyname` all work.
+
+**Nothing is written until you say so.** Check the rows first and every row reports its own
+verdict: **New** (will be created), **Exists** (already there, left alone) or **Problem** (with the
+reason). Bad rows are skipped and the rest still import, so you can fix them and run the same sheet
+again without creating duplicates.
+
+---
+
+## API access
+
+Sidebar → **API access**. Keys that let your own systems — accounting, a website, a spreadsheet
+that refreshes itself — read this workspace.
+
+Create a key and **copy it immediately**: only a fingerprint is stored, so it cannot be shown
+again. If you lose one, revoke it and make another. Revoking takes effect instantly.
+
+```bash
+curl https://your-app/api/v1/summary -H "X-API-Key: tf_live_…"
+```
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/v1/summary` | Portfolio totals and this month's collection |
+| `GET /api/v1/properties` | Every property, with unit counts |
+| `GET /api/v1/units` | Every unit and its occupancy |
+| `GET /api/v1/tenants` | Active tenancies and their rent |
+| `GET /api/v1/bills` | Bills — filter with `?status=`, `?from=`, `?to=` |
+
+The API is **read-only**, deliberately. An integration that can only read cannot corrupt your
+ledger at three in the morning while nobody is watching.
+
+---
+
+## Activity — the audit trail
+
+Sidebar → **Activity**. Every correction ever made to a payment: what changed, who changed it,
+when, and the reason they gave. Exports like every other list.
+
+---
+
 ## 6. Billing
 
 Sidebar → **Billing**. This is where you raise and track every charge.

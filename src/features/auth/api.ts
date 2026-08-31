@@ -1,5 +1,5 @@
 import { api } from '@/lib/api-client'
-import type { AuthSession, User } from './types'
+import type { AuthSession, Entitlements, User } from './types'
 import type { LoginInput, ProfileSetupInput, RegisterInput } from './schemas'
 
 /** Auth API calls against the TenantFlow backend (MongoDB-backed). */
@@ -52,7 +52,14 @@ export async function updateAccount(input: {
   return user
 }
 
-export async function getMe(): Promise<User> {
-  const { user } = await api.get<{ user: User }>('/auth/me')
-  return user
+export async function getMe(): Promise<{ user: User; entitlements: Entitlements | null }> {
+  return api.get<{ user: User; entitlements: Entitlements | null }>('/auth/me')
+}
+
+/** Re-read what the plan allows, without disturbing the rest of the session. */
+export async function getEntitlements(): Promise<Entitlements | null> {
+  const { entitlements } = await api.get<{ entitlements: Entitlements | null }>(
+    '/auth/entitlements'
+  )
+  return entitlements
 }

@@ -10,6 +10,7 @@ import { FormField } from '@/components/ui/form-field'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/features/auth/use-auth'
+import { useLanding } from '@/features/platform/queries'
 import { loginSchema, type LoginInput } from '@/features/auth/schemas'
 import { cn } from '@/lib/utils'
 
@@ -18,6 +19,10 @@ const rise = (seconds: number) => ({ '--delay': `${seconds}s` }) as CSSPropertie
 
 export function LoginPage() {
   const { login } = useAuth()
+  const { data: landing } = useLanding()
+  // Default to invite-only while the setting loads: it is the safer of the two
+  // to show, and it is also the product's default posture.
+  const inviteOnly = (landing?.settings.signupMode ?? 'invite-only') === 'invite-only'
   const [shake, setShake] = useState(false)
   const [capsLock, setCapsLock] = useState(false)
   const {
@@ -137,17 +142,30 @@ export function LoginPage() {
         </div>
       </form>
 
+      {/* Where new owners come from depends on how the platform is sold, so
+          the invitation this page extends follows the signup mode. */}
       <p
         className="auth-rise border-t border-border/60 pt-5 text-center text-sm text-muted-foreground"
         style={rise(0.44)}
       >
-        New to TenantFlow?{' '}
-        <Link
-          to="/register"
-          className="font-semibold text-primary underline-offset-4 hover:underline"
-        >
-          Create an account
-        </Link>
+        {inviteOnly ? (
+          <>
+            Do not have a workspace yet?{' '}
+            <Link to="/#contact" className="font-semibold text-primary underline-offset-4 hover:underline">
+              Talk to us and we will set one up
+            </Link>
+          </>
+        ) : (
+          <>
+            New to TenantFlow?{' '}
+            <Link
+              to="/register"
+              className="font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              Create an account
+            </Link>
+          </>
+        )}
       </p>
     </div>
   )

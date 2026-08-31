@@ -75,6 +75,7 @@ export const api = {
     request<T>(path, { ...opts, method: 'PUT', body }),
   patch: <T>(path: string, body?: unknown, opts?: RequestOptions) =>
     request<T>(path, { ...opts, method: 'PATCH', body }),
+  /** DELETE may carry a body — that is where a deletion reason travels. */
   delete: <T>(path: string, opts?: RequestOptions) =>
     request<T>(path, { ...opts, method: 'DELETE' }),
 }

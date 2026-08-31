@@ -36,6 +36,9 @@ import {
   ModalTitle,
 } from '@/components/ui/modal'
 import { PageContainer } from '@/components/layout/page-container'
+import { ExportMenu } from '@/components/ui/export-menu'
+import { exportFilename } from '@/lib/export'
+import { TENANT_COLUMNS } from '@/features/admin/export-columns'
 import { PasswordInput } from '@/components/ui/password-input'
 import {
   Select,
@@ -106,10 +109,20 @@ export function AdminTenantsPage() {
       title="Tenants"
       description="Onboard tenants and assign them to units."
       actions={
-        <Button onClick={() => setCreateOpen(true)}>
-          <UserPlus className="size-4" />
-          Add tenant
-        </Button>
+        <div className="flex gap-2">
+          <ExportMenu
+            rows={tenants.data ?? []}
+            columns={TENANT_COLUMNS}
+            meta={{
+              filename: exportFilename('tenants'),
+              title: 'Tenants',
+            }}
+          />
+          <Button onClick={() => setCreateOpen(true)}>
+            <UserPlus className="size-4" />
+            Add tenant
+          </Button>
+        </div>
       }
     >
       {tenants.isError ? (

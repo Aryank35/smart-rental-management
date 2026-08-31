@@ -5,6 +5,9 @@ import { authRouter } from './routes/auth.routes.js'
 import { tenantRouter } from './routes/tenant.routes.js'
 import { adminRouter } from './routes/admin.routes.js'
 import { notificationRouter } from './routes/notification.routes.js'
+import { platformRouter } from './routes/platform.routes.js'
+import { publicRouter } from './routes/public.routes.js'
+import { apiV1Router } from './routes/api-v1.routes.js'
 import { errorHandler, notFound } from './middleware/error.js'
 
 export function createApp() {
@@ -31,6 +34,10 @@ export function createApp() {
   app.use('/api/tenant', tenantRouter)
   app.use('/api/admin', adminRouter)
   app.use('/api/notifications', notificationRouter)
+  app.use('/api/platform', platformRouter)
+  app.use('/api/public', publicRouter)
+  // Key-authenticated, read-only, for customers' own integrations.
+  app.use('/api/v1', apiV1Router)
 
   app.use(notFound)
   app.use(errorHandler)

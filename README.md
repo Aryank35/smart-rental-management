@@ -37,6 +37,9 @@ cd server && npm install && cd ..
 # seed demo data (once / to reset)
 cd server && npm run seed && cd ..
 
+# seed the commercial side — super admin, plans, pricing copy (safe to re-run)
+cd server && npm run seed:platform && cd ..
+
 # run — two terminals
 cd server && npm run dev    # API  → http://localhost:4000
 npm run dev                 # app  → http://localhost:5173
@@ -44,13 +47,22 @@ npm run dev                 # app  → http://localhost:5173
 
 The app opens at `/login`. Sign in with the seeded demo accounts:
 
-| Role   | Email                   | Password          |
-| ------ | ----------------------- | ----------------- |
-| Tenant | `tenant@tenantflow.app` | `TenantFlow@2026` |
-| Admin  | `admin@tenantflow.app`  | `TenantFlow@2026` |
+| Role   | Email                   | Password           | Lands on |
+| ------ | ----------------------- | ------------------ | --------- |
+| Tenant | `tenant@tenantflow.app` | `TenantFlow@2026`  | `/app` |
+| Admin  | `admin@tenantflow.app`  | `TenantFlow@2026`  | `/admin` |
+| Super admin | `owner@tenantflow.app` | `SuperAdmin@2026` | `/platform` |
 
-Registering creates a **landlord (admin) account + organization**; tenants are created by
-an admin from the Tenants page. Visit `/components` for the **design system showcase**.
+`/` is the **public marketing site** — pricing, an interactive product tour and a savings
+calculator, all editable from the super-admin console.
+
+Landlord accounts are provisioned by the super admin from **Platform → Customers**; tenants are
+created by their landlord from the Tenants page. Public self-registration is off by default and
+switched on under **Platform → Settings → Signup mode**. Visit `/components` for the **design
+system showcase**.
+
+> **Selling the product?** See **[docs/PLATFORM_MANUAL.md](docs/PLATFORM_MANUAL.md)** — plans,
+> deals, per-customer entitlements, invoicing and the storefront editor.
 
 ### Frontend-only scripts
 
@@ -67,11 +79,11 @@ src/                       # ── Frontend ──
 ├─ components/
 │  ├─ ui/         # design system primitives (Button, Input, Modal, Table, …)
 │  └─ layout/     # app shell (Sidebar, BottomNav, TopNavbar, layouts, Logo)
-├─ config/        # navigation config (tenant + admin)
-├─ features/      # feature-based domains (auth/, tenant/) — api calls, hooks, schemas
+├─ config/        # navigation config (tenant + admin + platform)
+├─ features/      # feature-based domains (auth/, tenant/, platform/, entitlements/)
 ├─ hooks/         # reusable hooks (use-toast)
 ├─ lib/           # api-client + utils (cn, formatCurrency, daysUntil, …)
-├─ pages/         # route pages (auth/, tenant/, showcase, placeholders)
+├─ pages/         # route pages (landing/, auth/, tenant/, admin/, platform/)
 ├─ providers/     # React Query + theme providers
 ├─ stores/        # Zustand stores (auth, theme)
 ├─ router.tsx     # route definitions
@@ -79,13 +91,15 @@ src/                       # ── Frontend ──
 
 server/                    # ── Backend (Express + MongoDB) ──
 ├─ src/
-│  ├─ config/     # env loading, Mongo connection
-│  ├─ models/     # Mongoose schemas (User, Tenancy, Bill, Notice)
-│  ├─ middleware/ # JWT auth guard, error handler
-│  ├─ controllers/# auth + tenant request handlers
-│  ├─ routes/     # /api/auth, /api/tenant
+│  ├─ config/     # env loading, Mongo connection, product catalog
+│  ├─ models/     # Mongoose schemas (User, Tenancy, Bill, Plan, Subscription, Deal, …)
+│  ├─ middleware/ # JWT auth guard, plan/feature gates, error handler
+│  ├─ controllers/# auth + tenant + admin + platform request handlers
+│  ├─ services/   # billing engine, finance ledger, entitlement resolution
+│  ├─ routes/     # /api/auth, /api/tenant, /api/admin, /api/platform, /api/public
 │  ├─ validation/ # Zod request schemas
 │  ├─ seed.ts     # demo data seeder (npm run seed)
+│  ├─ seed-platform.ts  # plans + super admin + storefront copy (npm run seed:platform)
 │  └─ index.ts    # server bootstrap
 └─ .env.example   # copy to .env and fill in MONGODB_URI, JWT_SECRET
 ```
@@ -97,7 +111,11 @@ server/                    # ── Backend (Express + MongoDB) ──
 | POST | `/api/auth/register` | – | Create account → `{ token, user }` |
 | POST | `/api/auth/login` | – | Sign in (email or phone) → `{ token, user }` |
 | POST | `/api/auth/forgot-password` | – | Request reset (always 200) |
-| GET | `/api/auth/me` | ✓ | Current user |
+| GET | `/api/auth/me` | ✓ | Current user + plan entitlements |
+| GET | `/api/auth/entitlements` | ✓ | What this workspace's plan allows |
+| GET | `/api/public/landing` | – | Marketing copy, public plans, live stats |
+| POST | `/api/public/leads` | – | Website enquiry → a draft deal |
+| * | `/api/platform/*` | super | Plans, customers, deals, invoices, storefront, audit |
 | PUT | `/api/auth/profile` | ✓ | Complete/update profile |
 | GET | `/api/tenant/dashboard` | ✓ | Dashboard payload |
 | GET | `/api/tenant/rent` | ✓ | Rent details |

@@ -19,6 +19,7 @@ import { FormField } from '@/components/ui/form-field'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/features/auth/use-auth'
+import { useLanding } from '@/features/platform/queries'
 import { registerSchema, type RegisterInput } from '@/features/auth/schemas'
 import { cn } from '@/lib/utils'
 
@@ -38,6 +39,9 @@ const STEPS = [
 const STEP_ONE_FIELDS = ['name', 'email', 'phone'] as const
 
 export function RegisterPage() {
+  const { data: landing } = useLanding()
+  const inviteOnly = (landing?.settings.signupMode ?? 'invite-only') === 'invite-only'
+
   const { register: registerAction } = useAuth()
   const [step, setStep] = useState<0 | 1>(0)
   const [capsLock, setCapsLock] = useState(false)
@@ -102,6 +106,20 @@ export function RegisterPage() {
           <p className="text-sm leading-relaxed text-muted-foreground">{current.caption}</p>
         </div>
       </div>
+
+      {inviteOnly && (
+        <div className="mb-5 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
+          <p className="font-medium">Workspaces are set up by our team</p>
+          <p className="mt-1 text-muted-foreground">
+            We configure your properties, rates and tenants before handing the login over, so
+            self-registration is closed.{' '}
+            <Link to="/#contact" className="font-medium text-primary underline-offset-4 hover:underline">
+              Tell us what you run
+            </Link>{' '}
+            and we will have it ready.
+          </p>
+        </div>
+      )}
 
       <form
         className="space-y-4"

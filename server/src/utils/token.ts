@@ -1,9 +1,11 @@
 import jwt from 'jsonwebtoken'
 import { env } from '../config/env.js'
 
+export type TokenRole = 'tenant' | 'admin' | 'superadmin'
+
 export interface JwtPayload {
   sub: string
-  role: 'tenant' | 'admin'
+  role: TokenRole
   /** Organization the user belongs to. Present on all tokens post-multi-org. */
   org?: string
 }

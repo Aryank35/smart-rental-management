@@ -41,7 +41,10 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(
-      'mt-4 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+      // Radix ties its own `hidden` to whether the panel is mounted, so a
+      // forceMount'd panel (kept alive to preserve half-typed edits) would
+      // otherwise stay visible. Hide it on state instead.
+      'mt-4 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=inactive]:hidden',
       className
     )}
     {...props}

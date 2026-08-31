@@ -9,6 +9,7 @@ import { Tenancy } from '../models/Tenancy.js'
 import { User } from '../models/User.js'
 import { UtilityBill } from '../models/UtilityBill.js'
 import { dueState, reminderDue } from '../services/task-rules.js'
+import { getEntitlements } from '../services/entitlements.js'
 import { HttpError } from '../utils/http.js'
 
 /**
@@ -284,7 +285,26 @@ export async function listNotifications(req: Request, res: Response) {
   const user = await User.findById(auth.sub).select('notifications org')
   if (!user) throw new HttpError(404, 'User not found.')
   const org = user.org ?? (auth.org ? new Types.ObjectId(auth.org) : null)
-  if (!org) throw new HttpError(400, 'No organization on this account.')
+
+  // The super admin belongs to no organization, and the feed is derived
+  // entirely from an organization's records — so there is nothing to show, and
+  // nothing has gone wrong. An empty feed is the honest answer; the 400 this
+  // used to return made the notification bell log an error on every page of
+  // the platform console.
+  if (!org) {
+    res.json({ items: [], unreadCount: 0 })
+    return
+  }
+
+  // The owner's portfolio-wide feed is what the NOTIFICATIONS module sells; a
+  // tenant's own feed is part of the portal itself and is never withheld.
+  if (auth.role === 'admin') {
+    const entitlements = await getEntitlements(org)
+    if (!entitlements.features.includes('NOTIFICATIONS')) {
+      res.json({ items: [], unreadCount: 0 })
+      return
+    }
+  }
 
   const items =
     auth.role === 'admin' ? await adminFeed(org) : await tenantFeed(auth.sub, org)

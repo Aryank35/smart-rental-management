@@ -19,6 +19,9 @@ import {
   ModalTitle,
 } from '@/components/ui/modal'
 import { PageContainer } from '@/components/layout/page-container'
+import { ExportMenu } from '@/components/ui/export-menu'
+import { exportFilename } from '@/lib/export'
+import { STAFF_COLUMNS } from '@/features/admin/export-columns'
 import {
   Select,
   SelectContent,
@@ -81,10 +84,20 @@ export function AdminStaffPage() {
       title="Staff directory"
       description="Your on-site team and service providers."
       actions={
-        <Button onClick={openCreate}>
-          <Plus className="size-4" />
-          Add staff
-        </Button>
+        <div className="flex gap-2">
+          <ExportMenu
+            rows={staff.data ?? []}
+            columns={STAFF_COLUMNS}
+            meta={{
+              filename: exportFilename('staff'),
+              title: 'Staff directory',
+            }}
+          />
+          <Button onClick={openCreate}>
+            <Plus className="size-4" />
+            Add staff
+          </Button>
+        </div>
       }
     >
       {staff.isError ? (

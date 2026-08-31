@@ -34,6 +34,7 @@ import {
 import { useAdminDashboard } from '@/features/admin/queries'
 import { billTypeLabels } from '@/features/admin/utils'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { ChartTooltip, chartCursor } from '@/lib/chart'
 import { ErrorState, StatCard } from './components/admin-ui'
 
 export function AdminDashboardPage() {
@@ -121,14 +122,13 @@ export function AdminDashboardPage() {
                         tickFormatter={(v) => `₹${Math.round(Number(v) / 1000)}k`}
                       />
                       <Tooltip
-                        cursor={{ fill: 'hsl(var(--muted))' }}
-                        contentStyle={{
-                          background: 'hsl(var(--card))',
-                          border: '1px solid hsl(var(--border))',
-                          borderRadius: 8,
-                          fontSize: 12,
-                        }}
-                        formatter={(v) => [formatCurrency(Number(v)), 'Collected']}
+                        cursor={chartCursor}
+                        content={
+                          <ChartTooltip
+                            formatValue={(v) => formatCurrency(v)}
+                            formatName={() => 'collected'}
+                          />
+                        }
                       />
                       <Bar dataKey="amount" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} maxBarSize={48} />
                     </BarChart>

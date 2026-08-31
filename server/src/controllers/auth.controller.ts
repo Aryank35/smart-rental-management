@@ -2,6 +2,10 @@ import bcrypt from 'bcryptjs'
 import type { Request, Response } from 'express'
 import { User, toPublicUser, type UserDoc } from '../models/User.js'
 import { Organization } from '../models/Organization.js'
+import { Plan, planBasePrice } from '../models/Plan.js'
+import { Subscription, advancePeriod } from '../models/Subscription.js'
+import { getPlatformSettings } from '../models/PlatformSettings.js'
+import { getEntitlements } from '../services/entitlements.js'
 import { HttpError } from '../utils/http.js'
 import { signToken } from '../utils/token.js'
 import {
@@ -16,13 +20,21 @@ import {
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const normalizePhone = (v: string) => v.replace(/^(\+91|0)/, '').replace(/\s|-/g, '')
 
-function sessionResponse(user: UserDoc) {
+/**
+ * A session, plus what the account is entitled to.
+ *
+ * Entitlements ride along with the session rather than being fetched after it,
+ * so the app never renders a navigation item the customer has not paid for and
+ * then takes it away a moment later.
+ */
+async function sessionResponse(user: UserDoc) {
   const token = signToken({
     sub: user._id.toString(),
     role: user.role,
     org: user.org ? user.org.toString() : undefined,
   })
-  return { token, user: toPublicUser(user) }
+  const entitlements = user.org ? await getEntitlements(user.org, { withUsage: true }) : null
+  return { token, user: toPublicUser(user), entitlements }
 }
 
 /**
@@ -32,6 +44,16 @@ function sessionResponse(user: UserDoc) {
  */
 export async function register(req: Request, res: Response) {
   const input = registerSchema.parse(req.body)
+
+  // Who may open an account is a business decision, held in platform settings.
+  // On an invite-only platform the super admin creates every owner login.
+  const settings = await getPlatformSettings()
+  if (settings.signupMode === 'invite-only') {
+    throw new HttpError(
+      403,
+      'TenantFlow accounts are set up by our team. Get in touch and we will have your workspace ready.'
+    )
+  }
 
   const existing = await User.findOne({
     $or: [{ email: input.email }, { phone: input.phone }],
@@ -52,11 +74,39 @@ export async function register(req: Request, res: Response) {
     profileComplete: true,
   })
 
-  const org = await Organization.create({ name: input.orgName, owner: user._id })
+  const org = await Organization.create({
+    name: input.orgName,
+    owner: user._id,
+    ownerContact: { name: input.name, email: input.email, phone: input.phone },
+  })
   user.org = org._id
   await user.save()
 
-  res.status(201).json(sessionResponse(user))
+  // Self-serve signups land on the default plan, on a trial when one is set.
+  const plan =
+    (settings.defaultPlan ? await Plan.findById(settings.defaultPlan) : null) ??
+    (await Plan.findOne({ isDefault: true })) ??
+    (await Plan.findOne({ status: 'active', isPublic: true }).sort({ sortOrder: 1 }))
+
+  if (plan) {
+    const trialDays =
+      settings.signupMode === 'trial' ? (plan.trialDays ?? settings.defaultTrialDays ?? 14) : 0
+    const now = new Date()
+    await Subscription.create({
+      org: org._id,
+      plan: plan._id,
+      status: trialDays > 0 ? 'trialing' : 'active',
+      billingCycle: 'monthly',
+      currency: plan.currency ?? 'INR',
+      basePrice: planBasePrice(plan, 'monthly', 0),
+      startedAt: now,
+      trialEndsAt: trialDays > 0 ? new Date(now.getTime() + trialDays * 86_400_000) : null,
+      currentPeriodStart: now,
+      currentPeriodEnd: advancePeriod(now, 'monthly'),
+    })
+  }
+
+  res.status(201).json(await sessionResponse(user))
 }
 
 export async function login(req: Request, res: Response) {
@@ -70,7 +120,7 @@ export async function login(req: Request, res: Response) {
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     throw new HttpError(401, 'Invalid credentials. Please check and try again.')
   }
-  res.json(sessionResponse(user))
+  res.json(await sessionResponse(user))
 }
 
 export async function forgotPassword(req: Request, res: Response) {
@@ -83,7 +133,17 @@ export async function forgotPassword(req: Request, res: Response) {
 export async function me(req: Request, res: Response) {
   const user = await User.findById(req.auth!.sub)
   if (!user) throw new HttpError(404, 'User not found.')
-  res.json({ user: toPublicUser(user) })
+  const entitlements = user.org ? await getEntitlements(user.org, { withUsage: true }) : null
+  res.json({ user: toPublicUser(user), entitlements })
+}
+
+/** What this account can do right now — polled by the app to stay in step. */
+export async function entitlements(req: Request, res: Response) {
+  if (!req.auth?.org) {
+    res.json({ entitlements: null })
+    return
+  }
+  res.json({ entitlements: await getEntitlements(req.auth.org, { withUsage: true }) })
 }
 
 /** Edit your own account: name, email and phone — all changeable after signup. */

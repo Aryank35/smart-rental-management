@@ -16,7 +16,12 @@ const userSchema = new Schema(
     email: { type: String, lowercase: true, trim: true },
     phone: { type: String, required: true, unique: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
-    role: { type: String, enum: ['tenant', 'admin'], default: 'tenant' },
+    /**
+     * tenant     — renter, sees their own portal
+     * admin      — landlord / owner of one organization
+     * superadmin — runs the platform itself; belongs to no organization
+     */
+    role: { type: String, enum: ['tenant', 'admin', 'superadmin'], default: 'tenant' },
     /** The organization this user belongs to (admin owns it; tenant is a member). */
     org: { type: Schema.Types.ObjectId, ref: 'Organization', index: true },
     /** Tenant lifecycle — set to 'inactive' when offboarded. */

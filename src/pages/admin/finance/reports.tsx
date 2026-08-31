@@ -34,6 +34,7 @@ import {
   shortMonthLabel,
 } from '@/features/finance/utils'
 import { cn, formatCurrency } from '@/lib/utils'
+import { ChartTooltip, chartCursor } from '@/lib/chart'
 import { ErrorState } from '../components/admin-ui'
 import { MoneyBar } from './components/finance-ui'
 
@@ -197,17 +198,15 @@ export function FinanceReportsPage() {
                       tickFormatter={(v: number) => formatCurrency(v)}
                     />
                     <Tooltip
-                      cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
-                      contentStyle={{
-                        background: 'hsl(var(--card))',
-                        border: '1px solid hsl(var(--border))',
-                        borderRadius: 'var(--radius)',
-                        fontSize: 12,
-                      }}
-                      formatter={(value: number, name: string) => [
-                        formatCurrency(value),
-                        name === 'income' ? 'In' : name === 'expenses' ? 'Out' : 'Net',
-                      ]}
+                      cursor={chartCursor}
+                      content={
+                        <ChartTooltip
+                          formatValue={(v) => formatCurrency(v)}
+                          formatName={(n) =>
+                            n === 'income' ? 'in' : n === 'expenses' ? 'out' : 'net'
+                          }
+                        />
+                      }
                     />
                     <Bar dataKey="income" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} maxBarSize={28} />
                     <Bar
@@ -340,13 +339,7 @@ function CategoryChart({
                     ))}
                   </Pie>
                   <Tooltip
-                    contentStyle={{
-                      background: 'hsl(var(--card))',
-                      border: '1px solid hsl(var(--border))',
-                      borderRadius: 'var(--radius)',
-                      fontSize: 12,
-                    }}
-                    formatter={(value: number) => formatCurrency(value)}
+                    content={<ChartTooltip hideLabel formatValue={(v) => formatCurrency(v)} />}
                   />
                 </PieChart>
               </ResponsiveContainer>

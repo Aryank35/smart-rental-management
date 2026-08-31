@@ -23,6 +23,9 @@ import {
   ModalTitle,
 } from '@/components/ui/modal'
 import { PageContainer } from '@/components/layout/page-container'
+import { ExportMenu } from '@/components/ui/export-menu'
+import { exportFilename } from '@/lib/export'
+import { PAYMENT_COLUMNS } from '@/features/admin/export-columns'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -87,7 +90,22 @@ export function AdminPaymentsPage() {
   const groups = useMemo(() => groupBy(filtered, (p) => p.tenantName), [filtered])
 
   return (
-    <PageContainer title="Payments" description="Every payment received, grouped by tenant.">
+    <PageContainer
+      title="Payments"
+      description="Every payment received, grouped by tenant."
+      actions={
+        <div className="flex gap-2">
+          <ExportMenu
+            rows={filtered}
+            columns={PAYMENT_COLUMNS}
+            meta={{
+              filename: exportFilename('payments'),
+              title: 'Payments received',
+            }}
+          />
+        </div>
+      }
+    >
       {payments.isError ? (
         <ErrorState onRetry={payments.refetch} />
       ) : payments.isLoading || !payments.data ? (

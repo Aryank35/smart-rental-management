@@ -16,6 +16,9 @@ import {
   ModalTitle,
 } from '@/components/ui/modal'
 import { PageContainer } from '@/components/layout/page-container'
+import { ExportMenu } from '@/components/ui/export-menu'
+import { exportFilename } from '@/lib/export'
+import { COMPLAINT_COLUMNS } from '@/features/admin/export-columns'
 import {
   Select,
   SelectContent,
@@ -79,7 +82,22 @@ export function AdminComplaintsPage() {
   }, [complaints.data, filter, query])
 
   return (
-    <PageContainer title="Complaints" description="Triage and resolve tenant maintenance requests.">
+    <PageContainer
+      title="Complaints"
+      description="Triage and resolve tenant maintenance requests."
+      actions={
+        <div className="flex gap-2">
+          <ExportMenu
+            rows={filtered}
+            columns={COMPLAINT_COLUMNS}
+            meta={{
+              filename: exportFilename('complaints'),
+              title: 'Complaints',
+            }}
+          />
+        </div>
+      }
+    >
       {complaints.isError ? (
         <ErrorState onRetry={complaints.refetch} />
       ) : complaints.isLoading || !complaints.data ? (

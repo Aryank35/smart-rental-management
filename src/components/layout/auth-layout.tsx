@@ -15,7 +15,7 @@ export function AuthLayout() {
       <AuthBlueprint />
 
       <header className="relative z-10 flex items-center justify-between px-5 py-4 sm:px-8">
-        <Logo />
+        <Logo ownBrand />
         <ThemeToggleButton />
       </header>
 

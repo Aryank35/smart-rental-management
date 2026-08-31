@@ -11,7 +11,8 @@
     "seed": "tsx src/seed.ts",
     "reset": "tsx src/reset.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/services/*.test.ts"
+    "test": "tsx --test src/services/*.test.ts",
+    "seed:platform": "tsx src/seed-platform.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

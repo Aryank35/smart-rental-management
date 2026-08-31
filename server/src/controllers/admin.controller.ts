@@ -14,6 +14,7 @@ import { UtilityBill } from '../models/UtilityBill.js'
 import { Staff } from '../models/Staff.js'
 import { Collection, type CollectionDoc } from '../models/Collection.js'
 import { User } from '../models/User.js'
+import { assertWithinLimit } from '../services/entitlements.js'
 import { syncBillTransactions } from '../services/finance-sync.js'
 import { syncTaskFromComplaint } from '../services/task-sync.js'
 import { HttpError } from '../utils/http.js'
@@ -192,6 +193,9 @@ export async function listProperties(req: Request, res: Response) {
 
 export async function createProperty(req: Request, res: Response) {
   const org = orgId(req)
+  // Plan ceilings are checked before the write, never after — a limit enforced
+  // afterwards is a limit that has already been exceeded.
+  await assertWithinLimit(org, 'properties')
   const input = createPropertySchema.parse(req.body)
   const property = await Property.create({ org, ...input })
   res.status(201).json({ id: property._id.toString(), name: property.name })
@@ -275,6 +279,7 @@ export async function createUnit(req: Request, res: Response) {
   const property = await Property.findOne({ _id: req.params.id, org })
   if (!property) throw new HttpError(404, 'Property not found.')
 
+  await assertWithinLimit(org, 'units')
   const input = createUnitSchema.parse(req.body)
   const unit = await Unit.create({
     org,
@@ -356,6 +361,7 @@ export async function listTenants(req: Request, res: Response) {
 
 export async function createTenant(req: Request, res: Response) {
   const org = orgId(req)
+  await assertWithinLimit(org, 'tenants')
   const input = createTenantSchema.parse(req.body)
 
   const unit = await Unit.findOne({ _id: input.unitId, org }).populate<{ property: { name: string } }>(
@@ -1181,6 +1187,7 @@ export async function listStaff(req: Request, res: Response) {
 
 export async function createStaff(req: Request, res: Response) {
   const org = orgId(req)
+  await assertWithinLimit(org, 'staff')
   const input = createStaffSchema.parse(req.body)
   const staff = await Staff.create({ org, ...input, status: input.status ?? 'active' })
   res.status(201).json(staffJson(staff))
@@ -1460,4 +1467,44 @@ export async function deleteCollectionEntry(req: Request, res: Response) {
   arr.pull(req.params.entryId)
   await collection.save()
   res.status(204).end()
+}
+
+/**
+ * The owner's own audit trail.
+ *
+ * Every correction made to a payment, drawn from the audit array each bill
+ * already carries. This is what the AUDIT_LOG module promises — "every payment
+ * correction and edit, with who did it and why" — and until now the data was
+ * being recorded with nowhere to read it.
+ */
+export async function listActivity(req: Request, res: Response) {
+  const org = orgId(req)
+  const limit = Math.min(Number(req.query.limit) || 200, 500)
+
+  const bills = await Bill.find({ org, 'audit.0': { $exists: true } })
+    .select('receiptNo type period amount user audit')
+    .limit(limit)
+
+  const tenantIds = [...new Set(bills.map((b) => b.user?.toString()).filter(Boolean))]
+  const tenants = await User.find({ _id: { $in: tenantIds } }).select('name')
+  const nameBy = new Map(tenants.map((t) => [t._id.toString(), t.name]))
+
+  const entries = bills.flatMap((bill) =>
+    (bill.audit ?? []).map((entry) => ({
+      id: `${bill._id.toString()}-${entry.at ? new Date(entry.at).getTime() : 0}`,
+      action: entry.action,
+      at: entry.at ? new Date(entry.at).toISOString() : null,
+      byName: entry.byName ?? '',
+      reason: entry.reason ?? '',
+      details: entry.details ?? '',
+      receiptNo: bill.receiptNo,
+      billType: bill.type,
+      period: bill.period,
+      amount: bill.amount,
+      tenantName: nameBy.get(bill.user?.toString() ?? '') ?? '',
+    }))
+  )
+
+  entries.sort((a, b) => new Date(b.at ?? 0).getTime() - new Date(a.at ?? 0).getTime())
+  res.json({ entries: entries.slice(0, limit) })
 }

@@ -29,6 +29,9 @@ import {
   ModalTitle,
 } from '@/components/ui/modal'
 import { PageContainer } from '@/components/layout/page-container'
+import { ExportMenu } from '@/components/ui/export-menu'
+import { exportFilename } from '@/lib/export'
+import { BILL_COLUMNS } from '@/features/admin/export-columns'
 import {
   Select,
   SelectContent,
@@ -128,6 +131,14 @@ export function AdminBillingPage() {
       description="Generate and track rent, utility, and penalty bills."
       actions={
         <div className="flex gap-2">
+          <ExportMenu
+            rows={bills.data ?? []}
+            columns={BILL_COLUMNS}
+            meta={{
+              filename: exportFilename('bills'),
+              title: 'Bills',
+            }}
+          />
           <Button variant="outline" onClick={() => generate.mutate()} loading={generate.isPending}>
             <RefreshCw className="size-4" />
             Generate rent

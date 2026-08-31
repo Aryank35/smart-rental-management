@@ -19,6 +19,9 @@ import {
   ModalTitle,
 } from '@/components/ui/modal'
 import { PageContainer } from '@/components/layout/page-container'
+import { ExportMenu } from '@/components/ui/export-menu'
+import { exportFilename } from '@/lib/export'
+import { NOTICE_COLUMNS } from '@/features/admin/export-columns'
 import {
   Select,
   SelectContent,
@@ -74,10 +77,20 @@ export function AdminNoticesPage() {
       title="Notices"
       description="Broadcast announcements to all your tenants."
       actions={
-        <Button onClick={() => setOpen(true)}>
-          <Plus className="size-4" />
-          New notice
-        </Button>
+        <div className="flex gap-2">
+          <ExportMenu
+            rows={notices.data ?? []}
+            columns={NOTICE_COLUMNS}
+            meta={{
+              filename: exportFilename('notices'),
+              title: 'Notices',
+            }}
+          />
+          <Button onClick={() => setOpen(true)}>
+            <Plus className="size-4" />
+            New notice
+          </Button>
+        </div>
       }
     >
       {notices.isError ? (

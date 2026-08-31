@@ -7,6 +7,9 @@ import { Card, CardContent } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { PageContainer } from '@/components/layout/page-container'
+import { ExportMenu } from '@/components/ui/export-menu'
+import { exportFilename } from '@/lib/export'
+import { PROPERTY_COLUMNS } from '@/features/admin/export-columns'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useProperties } from '@/features/admin/queries'
 import { propertyTypeLabels } from '@/features/admin/utils'
@@ -40,10 +43,20 @@ export function AdminPropertiesPage() {
       title="Properties"
       description="Manage your buildings and their units."
       actions={
-        <Button onClick={() => setModalOpen(true)}>
-          <Plus className="size-4" />
-          Add property
-        </Button>
+        <div className="flex gap-2">
+          <ExportMenu
+            rows={properties.data ?? []}
+            columns={PROPERTY_COLUMNS}
+            meta={{
+              filename: exportFilename('properties'),
+              title: 'Properties',
+            }}
+          />
+          <Button onClick={() => setModalOpen(true)}>
+            <Plus className="size-4" />
+            Add property
+          </Button>
+        </div>
       }
     >
       {properties.isError ? (

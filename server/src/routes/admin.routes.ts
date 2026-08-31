@@ -24,6 +24,7 @@ import {
   getProperty,
   getSettings,
   getTenant,
+  listActivity,
   listBills,
   listCollections,
   listComplaints,
@@ -111,12 +112,57 @@ import {
   toggleChecklistItem,
   updateTask,
 } from '../controllers/task.controller.js'
+import {
+  agreementTargets,
+  createAgreement,
+  deleteAgreement,
+  getAgreement,
+  listAgreements,
+  sendAgreement,
+  terminateAgreement,
+  updateAgreement,
+} from '../controllers/agreement.controller.js'
+import {
+  commitImport,
+  importTemplate,
+  previewImport,
+} from '../controllers/import.controller.js'
+import {
+  createApiKey,
+  listApiKeys,
+  revokeApiKey,
+} from '../controllers/api.controller.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
+import { requireActiveWorkspace, requireFeature } from '../middleware/entitlements.js'
 import { asyncHandler } from '../utils/http.js'
 
 export const adminRouter = Router()
 
-adminRouter.use(requireAuth, requireRole('admin'))
+adminRouter.use(requireAuth, requireRole('admin'), requireActiveWorkspace())
+
+/**
+ * Plan gates, by path.
+ *
+ * Declared before the handlers so any route added later under one of these
+ * prefixes is covered without anyone having to remember to gate it.
+ */
+adminRouter.use('/staff', requireFeature('STAFF'))
+adminRouter.use('/documents', requireFeature('DOCUMENTS'))
+adminRouter.use('/agreements', requireFeature('AGREEMENTS'))
+adminRouter.use('/import', requireFeature('BULK_IMPORT'))
+adminRouter.use('/api-keys', requireFeature('API_ACCESS'))
+adminRouter.use('/activity', requireFeature('AUDIT_LOG'))
+adminRouter.use('/reports', requireFeature('REPORTS'))
+adminRouter.use('/notices', requireFeature('NOTICES'))
+adminRouter.use('/collections', requireFeature('COLLECTIONS'))
+adminRouter.use('/complaints', requireFeature('COMPLAINT_MANAGEMENT'))
+adminRouter.use('/tasks', requireFeature('TASKS'))
+adminRouter.use('/finance', requireFeature('FINANCE'))
+adminRouter.use('/bills', requireFeature('BILLING'))
+adminRouter.use('/payments', requireFeature('BILLING'))
+adminRouter.use('/meters', requireFeature('UTILITY_BILLING'))
+adminRouter.use('/billing-runs', requireFeature('UTILITY_BILLING'))
+adminRouter.use('/utility-bills', requireFeature('UTILITY_BILLING'))
 
 adminRouter.get('/dashboard', asyncHandler(getDashboard))
 
@@ -182,6 +228,30 @@ adminRouter.post('/documents', asyncHandler(createDocument))
 adminRouter.get('/documents/:id/download', asyncHandler(downloadDocument))
 adminRouter.patch('/documents/:id', asyncHandler(updateDocument))
 adminRouter.delete('/documents/:id', asyncHandler(deleteDocument))
+
+// The owner's audit trail — every correction made to a payment
+adminRouter.get('/activity', asyncHandler(listActivity))
+
+// API keys — the customer's own integrations
+adminRouter.get('/api-keys', asyncHandler(listApiKeys))
+adminRouter.post('/api-keys', asyncHandler(createApiKey))
+adminRouter.delete('/api-keys/:id', asyncHandler(revokeApiKey))
+
+// Bulk import — preview first, write second
+adminRouter.get('/import/:kind/template', asyncHandler(importTemplate))
+adminRouter.post('/import/preview', asyncHandler(previewImport))
+adminRouter.post('/import/commit', asyncHandler(commitImport))
+
+// Online rental agreements
+adminRouter.get('/agreements', asyncHandler(listAgreements))
+adminRouter.post('/agreements', asyncHandler(createAgreement))
+// Before '/agreements/:id' so "targets" is never read as an agreement id.
+adminRouter.get('/agreements/targets', asyncHandler(agreementTargets))
+adminRouter.get('/agreements/:id', asyncHandler(getAgreement))
+adminRouter.patch('/agreements/:id', asyncHandler(updateAgreement))
+adminRouter.post('/agreements/:id/send', asyncHandler(sendAgreement))
+adminRouter.post('/agreements/:id/terminate', asyncHandler(terminateAgreement))
+adminRouter.delete('/agreements/:id', asyncHandler(deleteAgreement))
 
 // Utility billing — configuration, meters, monthly runs, generated bills
 adminRouter.get('/properties/:id/utility-config', asyncHandler(getUtilityConfig))

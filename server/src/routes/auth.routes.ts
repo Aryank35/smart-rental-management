@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import {
   changePassword,
+  entitlements,
   forgotPassword,
   login,
   me,
@@ -17,6 +18,7 @@ authRouter.post('/register', asyncHandler(register))
 authRouter.post('/login', asyncHandler(login))
 authRouter.post('/forgot-password', asyncHandler(forgotPassword))
 authRouter.get('/me', requireAuth, asyncHandler(me))
+authRouter.get('/entitlements', requireAuth, asyncHandler(entitlements))
 authRouter.put('/account', requireAuth, asyncHandler(updateAccount))
 authRouter.put('/profile', requireAuth, asyncHandler(updateProfile))
 authRouter.put('/password', requireAuth, asyncHandler(changePassword))

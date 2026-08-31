@@ -5,12 +5,20 @@ import { BottomNav } from './bottom-nav'
 import { TopNavbar } from './top-navbar'
 import { useAuthStore } from '@/stores/auth-store'
 import { useAuth } from '@/features/auth/use-auth'
+import { WorkspaceLock } from '@/features/entitlements/feature-gate'
+import { BrandingProvider } from '@/features/entitlements/branding'
+import { filterNavByFeatures, useEntitlements } from '@/features/entitlements/use-entitlements'
 
 interface DashboardLayoutProps {
   sections: NavSection[]
-  /** Base path of this portal (e.g. "/app" or "/admin"). */
+  /** Base path of this portal (e.g. "/app", "/admin" or "/platform"). */
   basePath?: string
   sidebarFooter?: React.ReactNode
+  /**
+   * Skip plan gating. The super-admin console runs the plan system rather than
+   * being subject to it.
+   */
+  unrestricted?: boolean
 }
 
 /**
@@ -22,32 +30,54 @@ interface DashboardLayoutProps {
  *   │         ├─────────────────────┤
  *   │         │ BottomNav (mobile)  │
  *   └──────────────────────────────┘
+ *
+ * The navigation is filtered to what the workspace's plan includes, so an
+ * owner only ever sees the product they are actually paying for.
  */
-export function DashboardLayout({ sections, basePath = '/app', sidebarFooter }: DashboardLayoutProps) {
+export function DashboardLayout({
+  sections,
+  basePath = '/app',
+  sidebarFooter,
+  unrestricted,
+}: DashboardLayoutProps) {
   const user = useAuthStore((s) => s.user)
   const { signOut } = useAuth()
+  const { has, active, lockReason } = useEntitlements()
+
+  // Cheap enough to redo each render — a couple of dozen items — and far
+  // easier to reason about than memoizing on a predicate that changes identity.
+  const visibleSections = unrestricted ? sections : filterNavByFeatures(sections, has)
+
+  const roleSubtitle =
+    user?.role === 'superadmin' ? 'Platform' : user?.role === 'admin' ? 'Owner' : user?.occupation
 
   const navbarUser = user
     ? {
         name: user.name,
         email: user.email,
         avatarUrl: user.avatarUrl,
-        subtitle: user.role === 'admin' ? 'Owner' : user.occupation,
+        subtitle: roleSubtitle,
         basePath,
       }
     : undefined
 
+  if (!unrestricted && !active && lockReason) {
+    return <WorkspaceLock reason={lockReason} />
+  }
+
   return (
-    <div className="flex min-h-dvh bg-background">
-      <Sidebar sections={sections} footer={sidebarFooter} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopNavbar sections={sections} user={navbarUser} onSignOut={signOut} />
-        {/* pb to clear the mobile bottom nav */}
-        <main className="flex-1 pb-20 lg:pb-0">
-          <Outlet />
-        </main>
+    <BrandingProvider>
+      <div className="flex min-h-dvh bg-background">
+        <Sidebar sections={visibleSections} footer={sidebarFooter} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TopNavbar sections={visibleSections} user={navbarUser} onSignOut={signOut} />
+          {/* pb to clear the mobile bottom nav */}
+          <main className="flex-1 pb-20 lg:pb-0">
+            <Outlet />
+          </main>
+        </div>
+        <BottomNav sections={visibleSections} />
       </div>
-      <BottomNav sections={sections} />
-    </div>
+    </BrandingProvider>
   )
 }
