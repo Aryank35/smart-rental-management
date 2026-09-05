@@ -102,7 +102,7 @@ export function PlatformRevenuePage() {
         <ErrorState onRetry={refetch} />
       ) : (
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Metric label="Collected" value={formatCurrency(totals.collected)} tone="success" />
             <Metric label="Awaiting payment" value={formatCurrency(totals.due)} tone="warning" />
             <Metric
@@ -272,7 +272,7 @@ function InvoiceFormModal({
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92dvh] max-w-xl overflow-y-auto">
+      <ModalContent className="sm:max-w-xl">
         <ModalHeader>
           <ModalTitle>New invoice</ModalTitle>
           <ModalDescription>

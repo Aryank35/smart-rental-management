@@ -47,12 +47,12 @@ export function Pagination({
     <nav
       role="navigation"
       aria-label="Pagination"
-      className={cn('flex items-center justify-center gap-1', className)}
+      className={cn('flex flex-wrap items-center justify-center gap-1', className)}
     >
       <Button
         variant="outline"
         size="icon"
-        className="size-9"
+        className="size-10 sm:size-9"
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
         aria-label="Previous page"
@@ -64,7 +64,7 @@ export function Pagination({
         token === 'dots' ? (
           <span
             key={`dots-${i}`}
-            className="flex size-9 items-center justify-center text-muted-foreground"
+            className="flex size-10 items-center justify-center text-muted-foreground sm:size-9"
           >
             <MoreHorizontal className="size-4" />
           </span>
@@ -73,7 +73,7 @@ export function Pagination({
             key={token}
             variant={token === page ? 'default' : 'outline'}
             size="icon"
-            className="size-9"
+            className="size-10 sm:size-9"
             aria-current={token === page ? 'page' : undefined}
             onClick={() => onPageChange(token)}
           >
@@ -85,7 +85,7 @@ export function Pagination({
       <Button
         variant="outline"
         size="icon"
-        className="size-9"
+        className="size-10 sm:size-9"
         disabled={page >= pageCount}
         onClick={() => onPageChange(page + 1)}
         aria-label="Next page"

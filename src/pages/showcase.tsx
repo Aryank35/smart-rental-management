@@ -108,6 +108,7 @@ export function ShowcasePage() {
               <Trash2 /> Delete
             </Button>
             <Button variant="link">Link</Button>
+            <Button variant="gold">Upgrade</Button>
             <Button loading>Processing</Button>
             <Button size="icon" aria-label="Add">
               <Plus />
@@ -207,6 +208,8 @@ export function ShowcasePage() {
               Overdue
             </Badge>
             <Badge variant="info">Notice</Badge>
+            <Badge variant="brand">Brand</Badge>
+            <Badge variant="gold">Premium</Badge>
             <div className="ml-4 flex -space-x-2">
               {['Aarav Sharma', 'Priya Nair', 'Rohan Gupta'].map((n) => (
                 <Avatar key={n} className="ring-2 ring-background">

@@ -6,13 +6,22 @@ interface BottomNavProps {
   sections: NavSection[]
 }
 
-/** Mobile bottom tab bar (hidden on desktop). Shows items flagged `mobile`. */
+/**
+ * Mobile bottom tab bar (hidden on desktop). Shows items flagged `mobile`.
+ *
+ * Each tab is a 44px-plus target with the label always visible — a bar of
+ * unlabelled glyphs saves a few pixels and costs every first-time user a guess.
+ * The active tab is marked twice over (tinted pill + brand colour) so it stays
+ * obvious against the blurred content scrolling underneath.
+ */
 export function BottomNav({ sections }: BottomNavProps) {
   const items = sections.flatMap((s) => s.items).filter((i) => i.mobile).slice(0, 5)
 
+  if (items.length === 0) return null
+
   return (
-    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur lg:hidden">
-      <ul className="flex items-stretch justify-around">
+    <nav className="safe-bottom glass fixed inset-x-0 bottom-0 z-40 border-t border-border/70 lg:hidden">
+      <ul className="mx-auto flex max-w-md items-stretch justify-around px-1">
         {items.map((item) => (
           <li key={item.to} className="flex-1">
             <NavLink
@@ -20,8 +29,8 @@ export function BottomNav({ sections }: BottomNavProps) {
               end={item.to.split('/').length <= 2}
               className={({ isActive }) =>
                 cn(
-                  'flex flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium transition-colors',
-                  isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+                  'flex min-h-[3.25rem] flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2 text-[0.6875rem] font-medium transition-colors',
+                  isActive ? 'text-primary' : 'text-muted-foreground active:text-foreground'
                 )
               }
             >
@@ -29,13 +38,15 @@ export function BottomNav({ sections }: BottomNavProps) {
                 <>
                   <span
                     className={cn(
-                      'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                      isActive && 'bg-accent'
+                      'flex h-7 w-14 items-center justify-center rounded-full transition-all duration-200 ease-premium',
+                      isActive ? 'bg-accent text-primary' : 'bg-transparent'
                     )}
                   >
-                    <item.icon className="size-5" />
+                    <item.icon
+                      className={cn('size-5 transition-transform', isActive && 'scale-110')}
+                    />
                   </span>
-                  {item.label}
+                  <span className="max-w-full truncate leading-none">{item.label}</span>
                 </>
               )}
             </NavLink>

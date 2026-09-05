@@ -103,7 +103,7 @@ export function AllocateModal({
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92vh] overflow-y-auto">
+      <ModalContent>
         <ModalHeader>
           <ModalTitle>Set money aside</ModalTitle>
           <ModalDescription>

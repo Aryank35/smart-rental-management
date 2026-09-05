@@ -28,3 +28,7 @@ services:
         value: "true"
       - key: NODE_VERSION
         value: "22"
+      # Marks the deploy as production — the API refuses to boot on the
+      # placeholder JWT_SECRET when this is set (see server/src/config/env.ts).
+      - key: NODE_ENV
+        value: production

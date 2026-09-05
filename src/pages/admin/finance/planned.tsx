@@ -62,7 +62,7 @@ export function FinancePlannedPage() {
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatCard
           label="Planned in total"
           value={formatCurrency(planned.data.totalPlanned)}

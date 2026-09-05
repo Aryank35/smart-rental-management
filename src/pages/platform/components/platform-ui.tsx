@@ -32,12 +32,21 @@ const toneRing: Record<NonNullable<MetricProps['tone']>, string> = {
 /** The console's headline number card. */
 export function Metric({ label, value, hint, icon: Icon, tone = 'default', delta }: MetricProps) {
   return (
-    <Card>
-      <CardContent className="p-4">
+    <Card className="hover-lift relative overflow-hidden">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -right-8 -top-10 size-24 rounded-full bg-brand-soft blur-2xl"
+      />
+      <CardContent className="relative p-4">
         <div className="flex items-start justify-between gap-2">
           {Icon && (
-            <span className={cn('flex size-9 items-center justify-center rounded-lg', toneRing[tone])}>
-              <Icon className="size-5" />
+            <span
+              className={cn(
+                'flex size-9 items-center justify-center rounded-lg ring-1 ring-inset ring-foreground/[0.06]',
+                toneRing[tone]
+              )}
+            >
+              <Icon className="size-[1.15rem]" />
             </span>
           )}
           {delta !== undefined && (
@@ -47,9 +56,11 @@ export function Metric({ label, value, hint, icon: Icon, tone = 'default', delta
             </Badge>
           )}
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">{label}</p>
-        <p className="mt-0.5 text-lg font-bold tracking-tight tabular-nums sm:text-xl">{value}</p>
-        {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
+        <p className="mt-3 text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="tabular mt-1 text-xl font-bold leading-tight tracking-tight sm:text-2xl">
+          {value}
+        </p>
+        {hint && <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{hint}</p>}
       </CardContent>
     </Card>
   )

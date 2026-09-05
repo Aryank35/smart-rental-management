@@ -120,6 +120,7 @@ Open your Vercel URL, sign in with `admin@tenantflow.app` / `TenantFlow@2026`, a
 | `CLIENT_URL` | `https://tenantflow.vercel.app` | CORS allow-list (comma-separated ok) |
 | `ALLOW_VERCEL_PREVIEWS` | `true` | Allow `*.vercel.app` previews |
 | `PORT` | (provided by Render) | Don't hardcode — the app reads `process.env.PORT` |
+| `NODE_ENV` | `production` | Set by `render.yaml`; makes the API reject a placeholder `JWT_SECRET` |
 | `DNS_SERVERS` | *(usually unset)* | Only if Atlas SRV fails on Render |
 
 ### Vercel (frontend)

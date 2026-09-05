@@ -111,7 +111,7 @@ export function OwnerFormModal({ open, onOpenChange, plans }: OwnerFormModalProp
 
   return (
     <Modal open={open} onOpenChange={(v) => (v ? onOpenChange(true) : close())}>
-      <ModalContent className="max-h-[92dvh] max-w-2xl overflow-y-auto">
+      <ModalContent className="sm:max-w-2xl">
         {credentials ? (
           <>
             <ModalHeader>

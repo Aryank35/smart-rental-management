@@ -62,7 +62,7 @@ export function FinanceOverviewPage() {
   return (
     <div className="space-y-6">
       {/* What the house holds */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MoneyStat
           label="Total house money"
           value={formatCurrency(summary.totalCash)}
@@ -93,7 +93,7 @@ export function FinanceOverviewPage() {
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MoneyStat
           label="Money in this month"
           value={formatCurrency(thisMonth.income)}
@@ -381,12 +381,12 @@ function Row({
 function OverviewSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-[124px] rounded-lg" />
         ))}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-[112px] rounded-lg" />
         ))}

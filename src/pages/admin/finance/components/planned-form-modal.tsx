@@ -109,7 +109,7 @@ export function PlannedFormModal({
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92vh] overflow-y-auto">
+      <ModalContent>
         <ModalHeader>
           <ModalTitle>{editing ? 'Edit plan' : 'Plan an expense'}</ModalTitle>
           <ModalDescription>

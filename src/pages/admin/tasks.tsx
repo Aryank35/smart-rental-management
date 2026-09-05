@@ -161,7 +161,7 @@ export function AdminTasksPage() {
       ) : (
         <div className="space-y-5">
           {/* Where the day stands */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard
               label="Still to do"
               value={counts?.open ?? 0}
@@ -244,7 +244,7 @@ export function AdminTasksPage() {
 
             <div className="flex flex-wrap items-end gap-2">
               <form
-                className="min-w-[180px] flex-1"
+                className="w-full min-w-[180px] flex-1 sm:w-auto"
                 onSubmit={(e) => {
                   e.preventDefault()
                   setFilter('search', searchDraft.trim() || undefined)
@@ -259,7 +259,7 @@ export function AdminTasksPage() {
                 />
               </form>
 
-              <FormField className="w-36">
+              <FormField className="w-[calc(50%-0.25rem)] sm:w-36">
                 <Select
                   value={filters.priority ?? ALL}
                   onValueChange={(v) =>
@@ -280,7 +280,7 @@ export function AdminTasksPage() {
                 </Select>
               </FormField>
 
-              <FormField className="w-40">
+              <FormField className="w-[calc(50%-0.25rem)] sm:w-40">
                 <Select
                   value={filters.source ?? ALL}
                   onValueChange={(v) =>
@@ -299,7 +299,7 @@ export function AdminTasksPage() {
               </FormField>
 
               {(tasks.data?.labels.length ?? 0) > 0 && (
-                <FormField className="w-36">
+                <FormField className="w-[calc(50%-0.25rem)] sm:w-36">
                   <Select
                     value={filters.label ?? ALL}
                     onValueChange={(v) => setFilter('label', v === ALL ? undefined : v)}
@@ -319,7 +319,7 @@ export function AdminTasksPage() {
                 </FormField>
               )}
 
-              <FormField className="w-40">
+              <FormField className="w-[calc(50%-0.25rem)] sm:w-40">
                 <Select
                   value={filters.sort ?? 'smart'}
                   onValueChange={(v) => setFilter('sort', v as TaskSort)}

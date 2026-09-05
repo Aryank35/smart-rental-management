@@ -98,7 +98,7 @@ function SummaryCard({ stat, value }: { stat: StatDef; value: number }) {
           <p className="mt-3 text-xs text-muted-foreground">{stat.label}</p>
           <p
             className={cn(
-              'mt-0.5 text-lg font-bold tracking-tight tabular-nums sm:text-xl',
+              'mt-1 text-xl font-bold leading-tight tracking-tight tabular-nums sm:text-2xl',
               isAlert && 'text-destructive'
             )}
           >

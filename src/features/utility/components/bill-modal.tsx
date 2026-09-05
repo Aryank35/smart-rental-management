@@ -30,7 +30,7 @@ export function UtilityBillModal({
   return (
     <>
       <Modal open={open} onOpenChange={(o) => !o && onClose()}>
-        <ModalContent className="max-h-[90vh] max-w-3xl overflow-y-auto" hideClose>
+        <ModalContent className="sm:max-w-3xl" hideClose>
           {loading || !bill ? (
             <div className="space-y-3">
               <Skeleton className="h-24 w-full" />

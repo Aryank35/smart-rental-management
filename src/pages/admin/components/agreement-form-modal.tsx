@@ -129,7 +129,7 @@ export function AgreementFormModal({ open, onOpenChange, agreement }: AgreementF
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92dvh] max-w-2xl overflow-y-auto">
+      <ModalContent className="sm:max-w-2xl">
         <ModalHeader>
           <ModalTitle>{editing ? `Edit ${agreement.reference}` : 'New rental agreement'}</ModalTitle>
           <ModalDescription>

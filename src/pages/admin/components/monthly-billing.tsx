@@ -408,7 +408,7 @@ function RunEditor({ propertyId, view }: { propertyId: string; view: BillingRunV
                 </div>
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Total
                   label="Main meter units consumed"
                   value={preview.mainUnits}
@@ -686,7 +686,7 @@ function RunEditor({ propertyId, view }: { propertyId: string; view: BillingRunV
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Total label="Electricity" value={preview.totals.electricity} />
             <Total label="Water" value={preview.totals.water} />
             <Total label="Common" value={preview.totals.common} />

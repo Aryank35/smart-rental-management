@@ -79,7 +79,7 @@ export function ReasonDialog({
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-w-md">
+      <ModalContent className="sm:max-w-md">
         <ModalHeader>
           <ModalTitle className="flex items-center gap-2">
             {variant === 'destructive' && (

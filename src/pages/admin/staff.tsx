@@ -110,7 +110,7 @@ export function AdminStaffPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <StatCard label="Team size" value={staff.data.length} icon={Users} />
             <StatCard
               label="Active"
@@ -291,7 +291,7 @@ function StaffFormModal({
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92vh] overflow-y-auto">
+      <ModalContent>
         <ModalHeader>
           <ModalTitle>{isEdit ? 'Edit staff member' : 'Add staff member'}</ModalTitle>
           <ModalDescription>Contact details, role, and availability.</ModalDescription>

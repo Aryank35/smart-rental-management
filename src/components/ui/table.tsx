@@ -10,7 +10,11 @@ const TableWrapper = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLD
     <div
       ref={ref}
       className={cn(
-        'relative w-full overflow-x-auto rounded-lg border border-border scrollbar-thin',
+        'relative w-full overflow-x-auto overscroll-x-contain rounded-lg border border-border bg-card shadow-xs scrollbar-thin',
+        // Momentum scrolling, and a hint that the table continues past the
+        // right edge — without it a phone user has no idea there are more
+        // columns to swipe to.
+        '[-webkit-overflow-scrolling:touch]',
         className
       )}
       {...props}
@@ -52,7 +56,7 @@ const TableFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <tfoot
     ref={ref}
-    className={cn('border-t bg-muted/50 font-medium', className)}
+    className={cn('border-t bg-surface font-medium', className)}
     {...props}
   />
 ))
@@ -63,7 +67,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
     <tr
       ref={ref}
       className={cn(
-        'border-b border-border transition-colors hover:bg-muted/40 data-[state=selected]:bg-accent',
+        'border-b border-border/70 transition-colors hover:bg-accent/40 data-[state=selected]:bg-accent',
         className
       )}
       {...props}
@@ -79,7 +83,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      'h-11 whitespace-nowrap px-4 text-left align-middle text-xs font-semibold uppercase tracking-wide text-muted-foreground',
+      'h-11 whitespace-nowrap px-3 text-left align-middle text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-muted-foreground sm:px-4',
       className
     )}
     {...props}

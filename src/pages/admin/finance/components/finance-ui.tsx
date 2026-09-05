@@ -49,27 +49,31 @@ export function MoneyStat({
   large?: boolean
 }) {
   return (
-    <Card>
-      <CardContent className="p-4">
+    <Card className="hover-lift relative overflow-hidden">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -right-8 -top-10 size-24 rounded-full bg-brand-soft blur-2xl"
+      />
+      <CardContent className="relative p-4">
         <span
           className={cn(
-            'flex size-9 items-center justify-center rounded-lg',
+            'flex size-9 items-center justify-center rounded-lg ring-1 ring-inset ring-foreground/[0.06]',
             toneChip[tone]
           )}
         >
-          <Icon className="size-5" />
+          <Icon className="size-[1.15rem]" />
         </span>
-        <p className="mt-3 text-xs text-muted-foreground">{label}</p>
+        <p className="mt-3 text-xs font-medium text-muted-foreground">{label}</p>
         <p
           className={cn(
-            'mt-0.5 font-bold tracking-tight tabular-nums',
-            large ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl',
+            'tabular mt-1 font-bold leading-tight tracking-tight',
+            large ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl',
             toneValue[tone]
           )}
         >
           {value}
         </p>
-        {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
+        {hint && <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{hint}</p>}
       </CardContent>
     </Card>
   )

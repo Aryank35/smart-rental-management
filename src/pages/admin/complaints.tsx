@@ -104,7 +104,7 @@ export function AdminComplaintsPage() {
         <ComplaintsSkeleton />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Total" value={stats.total} icon={MessageSquareWarning} />
             <StatCard
               label="Active"
@@ -379,7 +379,7 @@ function ManageComplaintModal({
 function ComplaintsSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-[112px] rounded-lg" />
         ))}

@@ -70,7 +70,7 @@ export function AcceptDealModal({ deal, onOpenChange }: AcceptDealModalProps) {
 
   return (
     <Modal open={!!deal} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92dvh] max-w-lg overflow-y-auto">
+      <ModalContent className="sm:max-w-lg">
         {credentials ? (
           <>
             <ModalHeader>

@@ -45,7 +45,7 @@ export function TopNavbar({ sections, user, onSignOut }: TopNavbarProps) {
   const base = user?.basePath ?? '/app'
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur lg:px-6">
+    <header className="glass safe-top sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border/70 px-3 sm:gap-3 sm:px-4 lg:px-6">
       {/* Mobile menu */}
       <Drawer open={menuOpen} onOpenChange={setMenuOpen}>
         <Button
@@ -57,16 +57,16 @@ export function TopNavbar({ sections, user, onSignOut }: TopNavbarProps) {
         >
           <Menu />
         </Button>
-        <DrawerContent side="left" className="w-72 p-0">
-          <DrawerHeader className="h-16 justify-center border-b border-border px-5">
+        <DrawerContent side="left" className="w-[85%] max-w-xs p-0">
+          <DrawerHeader className="h-16 shrink-0 justify-center border-b border-border px-5">
             <DrawerTitle className="sr-only">Navigation</DrawerTitle>
             <Logo />
           </DrawerHeader>
-          <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+          <nav className="flex-1 space-y-6 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 scrollbar-thin">
             {sections.map((section, i) => (
               <div key={i}>
                 {section.title && (
-                  <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <p className="px-3 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground/70">
                     {section.title}
                   </p>
                 )}
@@ -79,15 +79,30 @@ export function TopNavbar({ sections, user, onSignOut }: TopNavbarProps) {
                         onClick={() => setMenuOpen(false)}
                         className={({ isActive }) =>
                           cn(
-                            'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                            // 44px tall: this is the one nav people drive with
+                            // a thumb, so the rows are sized for one.
+                            'relative flex min-h-11 items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors',
                             isActive
-                              ? 'bg-accent text-accent-foreground'
-                              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                              ? 'bg-accent font-semibold text-accent-foreground'
+                              : 'text-muted-foreground active:bg-accent/60 hover:bg-accent/60 hover:text-foreground'
                           )
                         }
                       >
-                        <item.icon className="size-5 shrink-0" />
-                        {item.label}
+                        {({ isActive }) => (
+                          <>
+                            <span
+                              aria-hidden
+                              className={cn(
+                                'absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-brand transition-opacity',
+                                isActive ? 'opacity-100' : 'opacity-0'
+                              )}
+                            />
+                            <item.icon
+                              className={cn('size-[1.15rem] shrink-0', isActive && 'text-primary')}
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </>
+                        )}
                       </NavLink>
                     </li>
                   ))}
@@ -107,18 +122,22 @@ export function TopNavbar({ sections, user, onSignOut }: TopNavbarProps) {
         {user && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="ml-1 flex items-center gap-2 rounded-full p-0.5 pr-1 transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-2">
-                <Avatar className="size-8">
+              <button className="ml-1 flex items-center gap-2 rounded-full p-0.5 pr-1 transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:pr-2">
+                <Avatar className="size-8 ring-2 ring-border">
                   {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={user.name} />}
                   <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
                 </Avatar>
-                <span className="hidden text-left sm:block">
-                  <span className="block text-sm font-medium leading-tight">{user.name}</span>
+                <span className="hidden max-w-[10rem] text-left lg:block">
+                  <span className="block truncate text-sm font-medium leading-tight">
+                    {user.name}
+                  </span>
                   {user.subtitle && (
-                    <span className="block text-xs text-muted-foreground">{user.subtitle}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {user.subtitle}
+                    </span>
                   )}
                 </span>
-                <ChevronsUpDown className="hidden size-4 text-muted-foreground sm:block" />
+                <ChevronsUpDown className="hidden size-4 text-muted-foreground lg:block" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-56">

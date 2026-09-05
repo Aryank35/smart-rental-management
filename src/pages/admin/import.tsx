@@ -190,7 +190,7 @@ function ImportBody() {
   return (
     <div className="space-y-5">
       {/* Step 1 — what is being imported. */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {KINDS.map((k, i) => (
           <button
             key={k.key}

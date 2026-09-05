@@ -30,7 +30,7 @@ export function Logo({ className, iconOnly, ownBrand }: LogoProps) {
           }}
         />
       ) : (
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+        <div className="bg-brand flex size-8 shrink-0 items-center justify-center rounded-lg text-primary-foreground shadow-glow ring-1 ring-inset ring-white/20">
           {branded ? (
             <span className="text-sm font-bold">{branding.initials}</span>
           ) : (
@@ -47,7 +47,7 @@ export function Logo({ className, iconOnly, ownBrand }: LogoProps) {
             branding.name
           ) : (
             <>
-              Tenant<span className="text-primary">Flow</span>
+              Tenant<span className="text-brand">Flow</span>
             </>
           )}
         </span>

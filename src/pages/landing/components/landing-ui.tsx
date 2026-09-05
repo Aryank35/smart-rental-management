@@ -120,12 +120,14 @@ export function Section({
         {(eyebrow || title) && (
           <Reveal className={cn('mb-10 max-w-2xl', center && 'mx-auto text-center')}>
             {eyebrow && (
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-primary">
+              <p className="mb-2.5 text-xs font-semibold uppercase tracking-[0.15em] text-primary">
                 {eyebrow}
               </p>
             )}
             {title && (
-              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h2>
+              <h2 className="text-balance text-[1.625rem] font-bold leading-tight tracking-[-0.025em] sm:text-[2rem]">
+                {title}
+              </h2>
             )}
             {description && (
               <p className="mt-3 text-base leading-relaxed text-muted-foreground">{description}</p>
@@ -164,9 +166,7 @@ export function LandingNav({ productName, ctaLabel }: { productName: string; cta
     <header
       className={cn(
         'sticky top-0 z-40 border-b transition-colors',
-        scrolled
-          ? 'border-border bg-background/85 backdrop-blur-md'
-          : 'border-transparent bg-transparent'
+        scrolled ? 'glass border-border/70 shadow-sm' : 'border-transparent bg-transparent'
       )}
     >
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-4 sm:px-6">

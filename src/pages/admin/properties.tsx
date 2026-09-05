@@ -65,7 +65,7 @@ export function AdminPropertiesPage() {
         <PropertiesSkeleton />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Properties" value={stats.properties} icon={Building2} />
             <StatCard label="Total units" value={stats.units} icon={Home} />
             <StatCard
@@ -141,7 +141,7 @@ export function AdminPropertiesPage() {
 function PropertiesSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-[112px] rounded-lg" />
         ))}

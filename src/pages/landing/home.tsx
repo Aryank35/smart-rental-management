@@ -155,7 +155,7 @@ export function LandingPage() {
   return (
     <div className="min-h-dvh bg-background">
       {landing.announcement && (
-        <div className="bg-primary px-4 py-2 text-center text-sm font-medium text-primary-foreground">
+        <div className="bg-brand px-4 py-2 text-center text-sm font-medium text-primary-foreground">
           {landing.announcement}
         </div>
       )}
@@ -178,24 +178,27 @@ export function LandingPage() {
               </Badge>
             </Reveal>
             <Reveal delay={0.05}>
-              <h1 className="text-3xl font-bold leading-[1.15] tracking-tight sm:text-4xl lg:text-5xl">
+              <h1 className="text-balance text-[2rem] font-bold leading-[1.12] tracking-[-0.03em] sm:text-[2.75rem] lg:text-[3.25rem]">
                 {landing.headline}
               </h1>
             </Reveal>
             <Reveal delay={0.1}>
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              <p className="mt-5 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
                 {landing.subheadline}
               </p>
             </Reveal>
             <Reveal delay={0.15}>
-              <div className="mt-7 flex flex-wrap gap-3">
-                <Button asChild size="lg" className="group">
+              {/* Full-width and stacked on a phone: a half-width CTA next to
+                  a thumb is the one place this page can afford to be generous
+                  with space. */}
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <Button asChild size="lg" className="group w-full sm:w-auto">
                   <a href="#contact">
                     {landing.primaryCta}
                     <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
                   </a>
                 </Button>
-                <Button asChild size="lg" variant="outline">
+                <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
                   <a href="#month">{landing.secondaryCta}</a>
                 </Button>
               </div>

@@ -184,7 +184,7 @@ function MarkPaidModal({ invoice, onClose }: { invoice: Invoice | null; onClose:
 
   return (
     <Modal open={!!invoice} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent className="max-w-md">
+      <ModalContent className="sm:max-w-md">
         <ModalHeader>
           <ModalTitle>Record payment</ModalTitle>
           <ModalDescription>

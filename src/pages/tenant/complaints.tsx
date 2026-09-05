@@ -111,7 +111,7 @@ export function ComplaintsPage() {
         <ComplaintsSkeleton />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <ComplaintStatCard
               label="Total"
               value={stats.total}
@@ -180,7 +180,7 @@ function ComplaintStatCard({
         <p className="mt-3 text-xs text-muted-foreground">{label}</p>
         <p
           className={cn(
-            'mt-0.5 text-lg font-bold tracking-tight tabular-nums sm:text-xl',
+            'mt-1 text-xl font-bold leading-tight tracking-tight tabular-nums sm:text-2xl',
             emphasize && 'text-destructive'
           )}
         >
@@ -483,7 +483,7 @@ function RaiseComplaintModal({
 function ComplaintsSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-[120px] rounded-lg" />
         ))}

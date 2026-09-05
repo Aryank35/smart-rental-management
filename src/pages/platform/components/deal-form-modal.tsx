@@ -138,7 +138,7 @@ export function DealFormModal({ open, onOpenChange, deal, plans, orgs }: DealFor
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92dvh] max-w-3xl overflow-y-auto">
+      <ModalContent className="sm:max-w-3xl">
         <ModalHeader>
           <ModalTitle>{deal ? `Edit ${deal.code}` : 'New deal'}</ModalTitle>
           <ModalDescription>

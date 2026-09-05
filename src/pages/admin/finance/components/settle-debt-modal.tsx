@@ -94,7 +94,7 @@ export function SettleDebtModal({
 
   return (
     <Modal open={!!debt} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92vh] overflow-y-auto">
+      <ModalContent>
         <ModalHeader>
           <ModalTitle>{receivable ? 'Record money received' : 'Record a payment'}</ModalTitle>
           <ModalDescription>

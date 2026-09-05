@@ -134,7 +134,7 @@ export function PotFormModal({
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92vh] overflow-y-auto">
+      <ModalContent>
         <ModalHeader>
           <ModalTitle>{editing ? `Edit ${editing.name}` : 'New pot'}</ModalTitle>
           <ModalDescription>

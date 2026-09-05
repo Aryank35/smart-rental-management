@@ -112,7 +112,7 @@ export function DebtFormModal({
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92vh] overflow-y-auto">
+      <ModalContent>
         <ModalHeader>
           <ModalTitle>{editing ? 'Edit record' : receivable ? 'Owed to you' : 'You owe'}</ModalTitle>
           <ModalDescription>

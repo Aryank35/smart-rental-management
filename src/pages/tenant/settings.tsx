@@ -61,7 +61,7 @@ function ProfileForm() {
         <CardDescription>Your account and emergency contact details.</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <ReadOnly label="Name" value={user?.name ?? '—'} />
           <ReadOnly label="Email" value={user?.email || '—'} />
           <ReadOnly label="Phone" value={user?.phone ?? '—'} />

@@ -78,7 +78,7 @@ export function FinanceReportsPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-3">
-        <FormField label="Month" className="w-44">
+        <FormField label="Month" className="w-full sm:w-44">
           <Select value={month ?? reports.data.month} onValueChange={setMonth}>
             <SelectTrigger>
               <SelectValue />
@@ -92,7 +92,7 @@ export function FinanceReportsPage() {
             </SelectContent>
           </Select>
         </FormField>
-        <FormField label="Chart range" className="w-44">
+        <FormField label="Chart range" className="w-full sm:w-44">
           <Select value={String(months)} onValueChange={(v) => setMonths(Number(v))}>
             <SelectTrigger>
               <SelectValue />

@@ -432,7 +432,7 @@ function EditCollectionModal({
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92vh] overflow-y-auto">
+      <ModalContent>
         <ModalHeader>
           <ModalTitle>Edit collection</ModalTitle>
           <ModalDescription>Update the event details and visibility.</ModalDescription>

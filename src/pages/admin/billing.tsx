@@ -156,7 +156,7 @@ export function AdminBillingPage() {
         <BillingSkeleton />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Total bills" value={stats.total} icon={FileStack} />
             <StatCard label="Total billed" value={formatCurrency(stats.billed)} icon={FileStack} />
             <StatCard
@@ -588,7 +588,7 @@ function BillGroup({
 function BillingSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-[112px] rounded-lg" />
         ))}

@@ -88,7 +88,7 @@ export function AdminCollectionsPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <StatCard label="Collections" value={collections.data.length} icon={HandCoins} />
             <StatCard
               label="Open"
@@ -277,7 +277,7 @@ function CollectionFormModal({
         onOpenChange(o)
       }}
     >
-      <ModalContent className="max-h-[92vh] overflow-y-auto">
+      <ModalContent>
         <ModalHeader>
           <ModalTitle>New collection</ModalTitle>
           <ModalDescription>Set up the event, then choose who contributes.</ModalDescription>

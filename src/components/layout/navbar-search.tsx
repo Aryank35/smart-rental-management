@@ -31,7 +31,7 @@ export function NavbarSearch({ sections }: { sections: NavSection[] }) {
       <Input
         placeholder="Search pages…"
         leadingIcon={<Search />}
-        className="h-9 bg-muted/50"
+        className="h-9 border-transparent bg-muted/70 shadow-none focus-within:border-primary/50 focus-within:bg-card"
         value={q}
         onChange={(e) => {
           setQ(e.target.value)
@@ -48,7 +48,7 @@ export function NavbarSearch({ sections }: { sections: NavSection[] }) {
         }}
       />
       {open && q.trim().length > 0 && (
-        <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
+        <div className="absolute left-0 right-0 top-[calc(100%+0.375rem)] z-50 overflow-hidden rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
           {results.length === 0 ? (
             <p className="px-3 py-2 text-sm text-muted-foreground">No matching pages</p>
           ) : (
@@ -60,7 +60,7 @@ export function NavbarSearch({ sections }: { sections: NavSection[] }) {
                   e.preventDefault()
                   go(item.to)
                 }}
-                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none hover:bg-accent"
+                className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground"
               >
                 <item.icon className="size-4 shrink-0 text-muted-foreground" />
                 <span className="flex-1">{item.label}</span>

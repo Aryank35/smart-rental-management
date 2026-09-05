@@ -121,7 +121,7 @@ export function PlanFormModal({ open, onOpenChange, plan }: PlanFormModalProps) 
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92dvh] max-w-3xl overflow-y-auto">
+      <ModalContent className="sm:max-w-3xl">
         <ModalHeader>
           <ModalTitle>{plan ? `Edit ${plan.name}` : 'New plan'}</ModalTitle>
           <ModalDescription>

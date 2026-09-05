@@ -71,8 +71,8 @@ export function DashboardLayout({
         <Sidebar sections={visibleSections} footer={sidebarFooter} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopNavbar sections={visibleSections} user={navbarUser} onSignOut={signOut} />
-          {/* pb to clear the mobile bottom nav */}
-          <main className="flex-1 pb-20 lg:pb-0">
+          {/* Clears the mobile bottom nav, home indicator included. */}
+          <main className="flex-1 pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0">
             <Outlet />
           </main>
         </div>

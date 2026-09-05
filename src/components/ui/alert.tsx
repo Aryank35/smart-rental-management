@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2, Info, XCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const alertVariants = cva(
-  'relative flex w-full gap-3 rounded-lg border p-4 text-sm [&>svg]:size-5 [&>svg]:shrink-0',
+  'relative flex w-full gap-3 rounded-lg border p-3.5 text-sm shadow-xs sm:p-4 [&>svg]:size-5 [&>svg]:shrink-0',
   {
     variants: {
       variant: {
