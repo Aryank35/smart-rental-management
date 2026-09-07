@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf'
 import { formatCurrency, formatDate, pdfCurrency, pdfText } from '@/lib/utils'
 import type { Agreement } from './types'
 
@@ -144,7 +143,11 @@ function SignatureBlock({
  * The same document as a PDF, laid out by hand rather than by a table library,
  * because an agreement is prose with a table in the middle, not a spreadsheet.
  */
-export function downloadAgreementPDF(agreement: Agreement) {
+export async function downloadAgreementPDF(agreement: Agreement) {
+  // jsPDF is fetched on the download, not with the screen: a tenant reading
+  // their agreement on a phone should not wait for a PDF writer they may never
+  // use. The same document is already on screen without it.
+  const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
 
   /**

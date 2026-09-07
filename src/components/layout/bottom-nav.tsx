@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import type { NavSection } from '@/config/navigation'
 import { cn } from '@/lib/utils'
@@ -16,8 +17,20 @@ interface BottomNavProps {
  */
 export function BottomNav({ sections }: BottomNavProps) {
   const items = sections.flatMap((s) => s.items).filter((i) => i.mobile).slice(0, 5)
+  const present = items.length > 0
 
-  if (items.length === 0) return null
+  // Flags the bar's presence on the document so anything else docked at the
+  // bottom of the screen — the install prompt, a future toast — can sit above
+  // it instead of over the tabs. Read as --bottom-dock; see index.css.
+  useEffect(() => {
+    if (!present) return
+    document.documentElement.dataset.bottomNav = 'true'
+    return () => {
+      delete document.documentElement.dataset.bottomNav
+    }
+  }, [present])
+
+  if (!present) return null
 
   return (
     <nav className="safe-bottom glass fixed inset-x-0 bottom-0 z-40 border-t border-border/70 lg:hidden">

@@ -167,6 +167,66 @@
     padding-top: env(safe-area-inset-top);
   }
 
+  /* --- Feeling like an app on a phone -----------------------------------
+     Small things, but they are the difference between "a website in a
+     full-screen window" and "an app". Each one removes a browser habit that
+     has no meaning once the address bar is gone. */
+
+  /* iOS zooms the whole page when a field smaller than 16px takes focus, and
+     the zoom does not come back on its own. Fields are 14px by design on
+     larger screens, where no such thing happens. */
+  @media (max-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+
+  /* How much room the mobile tab bar is taking at the bottom of the screen,
+     for anything else that docks there. Set by <BottomNav />, which only
+     exists on the authenticated screens and only below lg. */
+  :root {
+    --bottom-dock: 0rem;
+  }
+  :root[data-bottom-nav='true'] {
+    --bottom-dock: 4.75rem;
+  }
+  @media (min-width: 1024px) {
+    :root[data-bottom-nav='true'] {
+      --bottom-dock: 0rem;
+    }
+  }
+
+  /* Removes the 300ms wait browsers keep in case a tap becomes a double-tap
+     to zoom. Pinch to zoom is untouched. */
+  button,
+  a,
+  label,
+  [role='button'],
+  [role='tab'] {
+    touch-action: manipulation;
+  }
+
+  @media (display-mode: standalone), (display-mode: minimal-ui) {
+    html,
+    body {
+      /* No rubber-band bounce past the end of a list, and no pull-to-refresh
+         gesture — in a tab both are expected, in an app neither is. */
+      overscroll-behavior-y: none;
+    }
+    /* Selecting text is a document gesture. The content stays selectable; the
+       furniture around it stops offering carets and long-press menus. */
+    nav,
+    header,
+    button,
+    [role='button'],
+    [role='tab'] {
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+  }
+
   /* Headings tighten as they grow — loose tracking at display sizes is the
      most common tell of an unstyled admin app. */
   h1,

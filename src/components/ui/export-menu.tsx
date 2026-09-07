@@ -45,10 +45,13 @@ export function ExportMenu<T>({
 }: ExportMenuProps<T>) {
   const empty = rows.length === 0
 
-  const run = (fn: () => void, format: string) => {
+  // Awaited, because the Excel and PDF writers are fetched on the tap: without
+  // it the success toast would fire before the file existed, and a failure to
+  // build one would escape the catch entirely.
+  const run = async (fn: () => void | Promise<void>, format: string) => {
     if (empty) return
     try {
-      fn()
+      await fn()
       toast.success(`${rows.length} row${rows.length === 1 ? '' : 's'} exported as ${format}.`)
     } catch (err) {
       toast.error(

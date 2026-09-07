@@ -1,6 +1,11 @@
-import { utils, write } from 'xlsx-js-style'
-import { jsPDF } from 'jspdf'
-import autoTable from 'jspdf-autotable'
+/*
+ * The spreadsheet and PDF writers are imported where they are used, not here.
+ * Between them xlsx-js-style, jsPDF and its table plugin are over a megabyte
+ * of JavaScript that exists to build a file the user has not asked for yet, and
+ * at the top of this module every one of them lands in the bundle a phone has
+ * to download before it can show a rent figure. Loaded on the tap instead, they
+ * cost a few hundred milliseconds once, to the one person in ten who exports.
+ */
 
 /**
  * One description of a table, four ways out of it.
@@ -82,7 +87,9 @@ export function exportCSV<T>(meta: ExportMeta, columns: ExportColumn<T>[], rows:
 
 /* --------------------------------- Excel --------------------------------- */
 
-export function exportXLSX<T>(meta: ExportMeta, columns: ExportColumn<T>[], rows: T[]) {
+export async function exportXLSX<T>(meta: ExportMeta, columns: ExportColumn<T>[], rows: T[]) {
+  const { utils, write } = await import('xlsx-js-style')
+
   const header = columns.map((c) => c.header)
   const body = rows.map((row) =>
     columns.map((c) => {
@@ -127,7 +134,12 @@ export function exportXLSX<T>(meta: ExportMeta, columns: ExportColumn<T>[], rows
 
 /* ---------------------------------- PDF ---------------------------------- */
 
-export function exportPDF<T>(meta: ExportMeta, columns: ExportColumn<T>[], rows: T[]) {
+export async function exportPDF<T>(meta: ExportMeta, columns: ExportColumn<T>[], rows: T[]) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ])
+
   // Landscape once a table is wide enough that portrait would crush it.
   const landscape = columns.length > 5
   const doc = new jsPDF({ orientation: landscape ? 'landscape' : 'portrait', unit: 'pt' })

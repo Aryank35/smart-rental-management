@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "TenantFlow — Property Management",
+  "short_name": "TenantFlow",
+  "description": "Rent, bills, complaints and agreements for tenants and owners.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/launch?src=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#4f46e5",
+  "theme_color": "#4f46e5",
+  "categories": ["business", "productivity", "finance"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

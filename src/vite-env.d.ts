@@ -11,3 +11,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+/** Build stamp injected by vite.config.ts; see its `define` block. */
+declare const __BUILD_ID__: string

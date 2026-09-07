@@ -23,10 +23,12 @@ interface RequestOptions {
   body?: unknown
   /** Skip attaching the auth token (e.g. for login/register). */
   auth?: boolean
+  /** Abort the request — used to put a ceiling on a slow server wake-up. */
+  signal?: AbortSignal
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, auth = true } = options
+  const { method = 'GET', body, auth = true, signal } = options
 
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -42,6 +44,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal,
     })
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Is the API running?')

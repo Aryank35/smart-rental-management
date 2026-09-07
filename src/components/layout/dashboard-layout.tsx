@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Outlet } from 'react-router-dom'
 import type { NavSection } from '@/config/navigation'
 import { Sidebar } from './sidebar'
@@ -8,6 +9,7 @@ import { useAuth } from '@/features/auth/use-auth'
 import { WorkspaceLock } from '@/features/entitlements/feature-gate'
 import { BrandingProvider } from '@/features/entitlements/branding'
 import { filterNavByFeatures, useEntitlements } from '@/features/entitlements/use-entitlements'
+import { PageLoading } from './page-loading'
 
 interface DashboardLayoutProps {
   sections: NavSection[]
@@ -73,7 +75,12 @@ export function DashboardLayout({
           <TopNavbar sections={visibleSections} user={navbarUser} onSignOut={signOut} />
           {/* Clears the mobile bottom nav, home indicator included. */}
           <main className="flex-1 pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0">
-            <Outlet />
+            {/* Pages heavy enough to load on demand (the charting ones) resolve
+                here. The shell — sidebar, navbar, tabs — is already painted, so
+                the fallback only ever stands in for the content area. */}
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
         <BottomNav sections={visibleSections} />

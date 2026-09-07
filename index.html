@@ -4,9 +4,21 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#4f46e5" />
     <meta name="description" content="TenantFlow — modern property management for tenants and owners." />
     <title>TenantFlow</title>
+
+    <!-- Installed-app plumbing. iOS 15+ reads theme-color for the standalone
+         status bar, so it is declared per colour scheme; without the pair the
+         status bar keeps light text over the light theme's white header. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfbfe" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0d18" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="TenantFlow" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
     <script>
       // Apply persisted theme before paint to avoid flash of incorrect theme.
       (function () {
@@ -19,9 +31,143 @@
         } catch (e) {}
       })();
     </script>
+
+    <!--
+      The boot screen below is deliberately plain HTML and CSS in the document
+      head: it paints on the first frame, before the app bundle has been
+      fetched or parsed. Everything about it — gradient, mark, wordmark, the
+      progress bar — is repeated by <BootScreen /> in React, so when the app
+      mounts the two screens are pixel-identical and the handover is invisible.
+      Without it, a phone on a slow connection stares at white for seconds.
+    -->
+    <style>
+      .boot-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1.25rem;
+        padding: env(safe-area-inset-top) 1.5rem env(safe-area-inset-bottom);
+        background-image: linear-gradient(135deg, #735ad8, #2b31d4);
+        color: #fff;
+        font-family:
+          ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        transition: opacity 0.32s ease-out;
+      }
+      #boot[data-done='true'] {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .boot-screen .mark {
+        display: flex;
+        height: 4.5rem;
+        width: 4.5rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 1.375rem;
+        background: rgba(255, 255, 255, 0.14);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+        animation: boot-breathe 2.4s ease-in-out infinite;
+      }
+      .boot-screen .mark svg {
+        height: 2.5rem;
+        width: 2.5rem;
+      }
+      .boot-screen .word {
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .boot-screen .bar {
+        width: 11rem;
+        height: 3px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.22);
+      }
+      .boot-screen .bar i {
+        display: block;
+        height: 100%;
+        width: 40%;
+        border-radius: 999px;
+        background: #fff;
+        animation: boot-slide 1.4s ease-in-out infinite;
+      }
+      .boot-screen .status {
+        min-height: 1.25rem;
+        max-width: 19rem;
+        text-align: center;
+        font-size: 0.8125rem;
+        line-height: 1.25rem;
+        color: rgba(255, 255, 255, 0.82);
+      }
+      @keyframes boot-breathe {
+        0%,
+        100% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.07);
+        }
+      }
+      @keyframes boot-slide {
+        0% {
+          transform: translateX(-105%);
+        }
+        100% {
+          transform: translateX(255%);
+        }
+      }
+      /* A device set to reduced motion gets a still screen, not a jittery one. */
+      @media (prefers-reduced-motion: reduce) {
+        .boot-screen .mark,
+        .boot-screen .bar i {
+          animation: none;
+        }
+        .boot-screen .bar i {
+          width: 100%;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+
+    <div id="boot" class="boot-screen" role="status" aria-live="polite">
+      <div class="mark">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M9 22V13l7-5 7 5v9h-5v-6h-4v6H9z" fill="currentColor" />
+        </svg>
+      </div>
+      <div class="word">TenantFlow</div>
+      <div class="bar"><i></i></div>
+      <p class="status" id="boot-status">Starting up…</p>
+    </div>
+
+    <script>
+      // Silence is what makes a slow start feel broken. If the bundle is still
+      // arriving after a few seconds, say so — and name the reason, because
+      // "the server is waking up" is information a spinner cannot convey.
+      (function () {
+        var el = document.getElementById('boot-status');
+        if (!el) return;
+        var steps = [
+          [2600, 'Loading your workspace…'],
+          [6000, 'Connecting to the server…'],
+          [12000, 'The server is waking up. This can take up to a minute after a quiet spell.'],
+          [30000, 'Still trying. If this does not clear, check your connection and reopen.'],
+        ];
+        window.__bootTimers = steps.map(function (step) {
+          return setTimeout(function () {
+            el.textContent = step[1];
+          }, step[0]);
+        });
+      })();
+    </script>
+
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

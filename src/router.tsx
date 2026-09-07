@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AuthLayout } from '@/components/layout/auth-layout'
 import { DashboardLayout } from '@/components/layout/dashboard-layout'
@@ -8,14 +9,13 @@ import { RegisterPage } from '@/pages/auth/register'
 import { ForgotPasswordPage } from '@/pages/auth/forgot-password'
 import { ProfileSetupPage } from '@/pages/auth/profile-setup'
 import { ShowcasePage } from '@/pages/showcase'
-import { LandingPage } from '@/pages/landing/home'
-import { PlatformOverviewPage } from '@/pages/platform/overview'
+import { HomeRoute } from '@/features/pwa/home-route'
+import { LaunchPage } from '@/features/pwa/launch'
 import { PlatformCustomersPage } from '@/pages/platform/customers'
 import { PlatformCustomerDetailPage } from '@/pages/platform/customer-detail'
 import { PlatformPlansPage } from '@/pages/platform/plans'
 import { PlatformDealsPage } from '@/pages/platform/deals'
 import { PlatformRevenuePage } from '@/pages/platform/revenue'
-import { PlatformFinancePage } from '@/pages/platform/finance'
 import { PlatformFeaturesPage } from '@/pages/platform/features'
 import { PlatformStorefrontPage } from '@/pages/platform/storefront'
 import { PlatformSettingsPage } from '@/pages/platform/settings'
@@ -30,7 +30,6 @@ import { TenantAgreementPage } from '@/pages/tenant/agreement'
 import { TenantPaymentsPage } from '@/pages/tenant/payments'
 import { TenantCollectionsPage } from '@/pages/tenant/collections'
 import { TenantSettingsPage } from '@/pages/tenant/settings'
-import { AdminDashboardPage } from '@/pages/admin/dashboard'
 import { AdminPropertiesPage } from '@/pages/admin/properties'
 import { AdminPropertyDetailPage } from '@/pages/admin/property-detail'
 import { AdminTenantsPage } from '@/pages/admin/tenants'
@@ -42,7 +41,6 @@ import { FinancePotsPage } from '@/pages/admin/finance/pots'
 import { FinanceTransactionsPage } from '@/pages/admin/finance/transactions'
 import { FinanceDebtsPage } from '@/pages/admin/finance/debts'
 import { FinancePlannedPage } from '@/pages/admin/finance/planned'
-import { FinanceReportsPage } from '@/pages/admin/finance/reports'
 import { AdminPaymentsPage } from '@/pages/admin/payments'
 import { AdminComplaintsPage } from '@/pages/admin/complaints'
 import { AdminNoticesPage } from '@/pages/admin/notices'
@@ -57,9 +55,35 @@ import { AdminDevelopersPage } from '@/pages/admin/developers'
 import { AdminActivityPage } from '@/pages/admin/activity'
 import { AdminSettingsPage } from '@/pages/admin/settings'
 
+/*
+ * Loaded on demand rather than with the app.
+ *
+ * These four are the only screens that draw charts, and the charting library is
+ * a few hundred kilobytes on its own. Statically imported it rode along in
+ * every first load — including a tenant's phone, which never opens any of
+ * them. They resolve into the Suspense boundary in DashboardLayout.
+ */
+const AdminDashboardPage = lazy(() =>
+  import('@/pages/admin/dashboard').then((m) => ({ default: m.AdminDashboardPage }))
+)
+const FinanceReportsPage = lazy(() =>
+  import('@/pages/admin/finance/reports').then((m) => ({ default: m.FinanceReportsPage }))
+)
+const PlatformOverviewPage = lazy(() =>
+  import('@/pages/platform/overview').then((m) => ({ default: m.PlatformOverviewPage }))
+)
+const PlatformFinancePage = lazy(() =>
+  import('@/pages/platform/finance').then((m) => ({ default: m.PlatformFinancePage }))
+)
+
 export const router = createBrowserRouter([
-  // Public marketing site — the front door for prospective owners.
-  { path: '/', element: <LandingPage /> },
+  // Public marketing site in a browser tab; the installed app redirects to
+  // the launcher instead. See HomeRoute.
+  { path: '/', element: <HomeRoute /> },
+
+  // Where the installed app opens (the manifest's start_url): waits for the
+  // API, then lands on the right dashboard for the signed-in role.
+  { path: '/launch', element: <LaunchPage /> },
 
   // Design system showcase (Phase 1 deliverable) — public.
   {
