@@ -36,13 +36,13 @@ export function BottomNav({ sections }: BottomNavProps) {
     <nav className="safe-bottom glass fixed inset-x-0 bottom-0 z-40 border-t border-border/70 lg:hidden">
       <ul className="mx-auto flex max-w-md items-stretch justify-around px-1">
         {items.map((item) => (
-          <li key={item.to} className="flex-1">
+          <li key={item.to} className="min-w-0 flex-1">
             <NavLink
               to={item.to}
               end={item.to.split('/').length <= 2}
               className={({ isActive }) =>
                 cn(
-                  'flex min-h-[3.25rem] flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2 text-[0.6875rem] font-medium transition-colors',
+                  'flex min-h-[3.25rem] w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 pb-1.5 pt-2 text-[0.6875rem] font-medium transition-colors sm:px-1',
                   isActive ? 'text-primary' : 'text-muted-foreground active:text-foreground'
                 )
               }
@@ -51,7 +51,7 @@ export function BottomNav({ sections }: BottomNavProps) {
                 <>
                   <span
                     className={cn(
-                      'flex h-7 w-14 items-center justify-center rounded-full transition-all duration-200 ease-premium',
+                      'flex h-7 w-11 items-center justify-center rounded-full transition-all duration-200 ease-premium sm:w-14',
                       isActive ? 'bg-accent text-primary' : 'bg-transparent'
                     )}
                   >
